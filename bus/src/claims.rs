@@ -2,8 +2,10 @@
 //!
 //! A CLAIM on a free topic takes it, a CLAIM by the holder refreshes it, a CLAIM
 //! by anyone else is refused. RELEASE by the holder or an orchestrator frees it.
-//! Any message or heartbeat from the holder keeps all its claims alive. The hub
-//! frees a claim whose holder stayed silent longer than the claim timeout.
+//! Only the holder's messages ON the claimed topic (progress), or an explicit heartbeat,
+//! keep a claim alive; activity elsewhere does not, so a blocked agent cannot hold work for
+//! hours while busy on something else. A member holds at most MAX_PER_MEMBER claims. The hub
+//! frees a claim whose holder stayed silent, on that topic, longer than the claim timeout.
 
 use std::collections::BTreeMap;
 
@@ -22,10 +24,20 @@ pub struct Claims {
     map: BTreeMap<String, Claim>,
 }
 
+pub const MAX_PER_MEMBER: usize = 2;
+
 impl Claims {
     pub fn check_claim(&self, topic: &str, from: &str) -> Result<(), String> {
         if topic.is_empty() {
             return Err("CLAIM needs a topic, for example issue/186".into());
+        }
+        let held: Vec<&String> = self.map.iter().filter(|(t, c)| c.holder == from && *t != topic).map(|(t, _)| t).collect();
+        if held.len() >= MAX_PER_MEMBER && !self.map.contains_key(topic) {
+            return Err(format!(
+                "CLAIM refused: you already hold {} claims ({}); finish with READY or RELEASE one first",
+                held.len(),
+                held.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(", ")
+            ));
         }
         match self.map.get(topic) {
             Some(c) if c.holder != from => Err(format!(
@@ -64,9 +76,14 @@ impl Claims {
             Kind::Release => {
                 self.map.remove(&m.topic);
             }
-            _ => {}
+            _ => {
+                if let Some(c) = self.map.get_mut(&m.topic)
+                    && c.holder == m.from
+                {
+                    c.last_seen_ms = now_ms;
+                }
+            }
         }
-        self.touch(&m.from, now_ms);
     }
 
     /// Keeps every claim of `who` alive.
@@ -129,11 +146,25 @@ mod tests {
         assert!(c.check_release("issue/1", "b", Role::Orchestrator).is_ok());
         assert!(c.check_release("issue/2", "a", Role::Member).is_err());
 
-        c.apply(&msg(2, "a", Kind::Chat, ""), 5000);
+        // a message elsewhere does not refresh the claim, progress on its topic does
+        c.apply(&msg(2, "a", Kind::Status, "agent/x"), 5000);
+        assert_eq!(c.expired(4000, 2000).len(), 1);
+        c.apply(&msg(2, "a", Kind::Finding, "issue/1"), 5000);
         assert!(c.expired(6000, 2000).is_empty());
         assert_eq!(c.expired(8000, 2000).len(), 1);
 
         c.apply(&msg(3, "a", Kind::Release, "issue/1"), 9000);
         assert!(c.is_empty());
+    }
+
+    #[test]
+    fn at_most_two_claims_per_member() {
+        let mut c = Claims::default();
+        c.apply(&msg(1, "a", Kind::Claim, "task/x"), 1);
+        c.apply(&msg(2, "a", Kind::Claim, "task/y"), 1);
+        let e = c.check_claim("task/z", "a").unwrap_err();
+        assert!(e.contains("already hold 2"), "{e}");
+        assert!(c.check_claim("task/x", "a").is_ok()); // refreshing a held claim is fine
+        assert!(c.check_claim("task/z", "b").is_ok());
     }
 }
