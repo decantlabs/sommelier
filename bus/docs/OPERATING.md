@@ -208,3 +208,23 @@ TLS terminates.
   termination and any network restriction in front of the container the same way you would any
   other service: a reverse proxy or tunnel sidecar in the same pod/compose network, `--listen`
   kept on an address the proxy alone can reach, and the data volume mounted nowhere else.
+
+## The high availability witness
+
+With a standby hub (`sommelier standby`), a witness decides which hub is primary. It is a small HTTP
+service in the same binary. Run it on a host apart from both hubs, any machine, VM, container or
+provider:
+
+```
+sommelier witness serve --listen 127.0.0.1:7310 --data /var/lib/sommelier-witness --token-file /etc/sommelier/witness.token
+```
+
+* Every write (`POST /witness/heartbeat`, `POST /witness/promote`, `PUT /status`) needs the token as
+  `Authorization: Bearer ...`; it comes from `--token-file` or `SOMMELIER_WITNESS_TOKEN`. The witness does not
+  start without one.
+* `GET /witness` shows the record `{holder, epoch, heartbeat}`; `GET /status` adds the stale alarm (heartbeat older
+  than `--stale-min`, default 5) and the last status snapshot.
+* The record lives in `witness.json` in the data folder and survives restarts.
+* Put TLS in front of it like any other HTTP service, then point the standby at it:
+  `sommelier promote --witness https://witness.example`, with the token in `SOMMELIER_WITNESS_TOKEN` (or
+  `--witness-token`).

@@ -5,6 +5,7 @@ pub mod fence;
 pub mod promote;
 pub mod standby;
 pub mod witness;
+pub mod witness_server;
 
 use std::fs;
 use std::path::{Path, PathBuf};

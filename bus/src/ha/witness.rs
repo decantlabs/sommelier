@@ -1,7 +1,8 @@
 //! Witness key client and local backends for hub availability (section 13.5).
 //!
-//! The witness holds one record `{ holder, epoch, heartbeat }` in the Cloudflare
-//! Worker KV (or a local atomic file / in-memory store for drills and tests).
+//! The witness holds one record `{ holder, epoch, heartbeat }`, served over HTTP by
+//! `sommelier witness serve` (see `witness_server`), or kept in a local atomic file or in memory for
+//! drills and tests.
 //! Promotion takes `epoch + 1` with compare-and-set so two primaries cannot exist.
 
 use std::fs;
@@ -11,7 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-/// Witness record stored in Cloudflare KV (`ha:witness`) or local test witness.
+/// The witness record, as `sommelier witness serve` or a local file witness stores it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WitnessRecord {
     pub holder: String,
@@ -249,7 +250,7 @@ impl WitnessBackend for FileWitness {
     }
 }
 
-/// HTTP witness talking to `cloudflare/worker.js` (`/witness`, `/witness/heartbeat`, `/witness/promote`).
+/// HTTP witness talking to `sommelier witness serve` (`/witness`, `/witness/heartbeat`, `/witness/promote`).
 #[derive(Clone, Debug)]
 pub struct HttpWitness {
     pub base_url: String,
@@ -384,7 +385,7 @@ async fn parse_witness_mutation_response(
         .map_err(|e| WitnessError::Unreachable(e.to_string()))
 }
 
-/// Unified witness handle supporting memory, file, and HTTP (Cloudflare Worker) backends.
+/// Unified witness handle supporting memory, file, and HTTP (`sommelier witness serve`) backends.
 #[derive(Clone, Debug)]
 pub enum Witness {
     Memory(MemoryWitness),

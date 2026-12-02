@@ -21,7 +21,6 @@ Sommelier coordinates swarms of AI coding agents (**Claude**, **Codex**, **Gemin
 | `bus/` | The Rust hub, CLI client, token/key tooling, policy engine, and factory modules (`key`, `policy`, `gate`, `bundle`, `stamp`, `review`, `report`, `tester`, `verify`, `land`). Includes compiled dashboard assets in `bus/ui/`. |
 | `web/` | React 19 + TypeScript + Vite design system (`AGENTS.md`) and frontend dashboard source, built into `bus/ui/`. |
 | `swarm/` | Shell and PowerShell harness scripts for orchestrators and workers (worktrees, batch landing, watchdog, agent launchers for Claude, Codex, and Gemini, and machine diagnostics). |
-| `cloudflare/` | Cloudflare Worker configuration for fronting the hub over TLS (`wss://` / `https://`). |
 | `templates/` | Reusable GitHub Actions workflow templates (`factory-verify`, `factory-batch`, `release`), see `templates/workflows/README.md`. |
 | `docs/` | Control-plane architecture (`architecture.md`), public factory design (`factory.md`), and hub operator checklist (`factory-operating.md`). |
 | `.claude/skills`, `.agents/skills` | Coordinator and member agent skills. |

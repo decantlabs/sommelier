@@ -23,6 +23,7 @@ pub mod role;
 pub mod run;
 pub mod standby;
 pub mod standing;
+pub mod witness;
 pub mod state;
 pub mod submit;
 pub mod task;
@@ -56,6 +57,7 @@ pub async fn dispatch(cmd: &str, args: &[String]) -> Option<Result<ExitCode, Str
         "standby" => Some(standby::run(args).await),
         "promote" => Some(promote::run(args).await),
         "drill" => Some(drill::run(args).await),
+        "witness" => Some(witness::run(args).await),
         "join" | "key" => Some(key::run(cmd, args).await),
         "submit" => Some(submit::run(args).await),
         "review" => Some(review::run(args).await),

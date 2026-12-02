@@ -84,6 +84,7 @@ ROLES & HIGH AVAILABILITY
   sommelier standby --of <URL> [--listen ADDR] [--data DIR] [--epoch N]
   sommelier promote [--confirm CODE | --handback] [--primary URL] [--witness URL_OR_FILE]
   sommelier drill <coordinator-dies|hub-dies|quota-drain|flapping> [--data DIR] [--json]
+  sommelier witness serve [--listen ADDR] [--data DIR] [--token-file FILE] [--stale-min N]
   sommelier snapshot [--data DIR] [--out FILE] | replay [--verify] [--data DIR]
 
   --url URL          default ws://127.0.0.1:7300, use wss://... behind a tunnel
@@ -1286,6 +1287,11 @@ unless --kind STATUS or --all is given.
         "drill" => (
             "sommelier drill <coordinator-dies|hub-dies|quota-drain|flapping> [--data DIR] [--json]",
             "Runs an isolated high availability failure drill on temporary ports and folders without touching the live hub.\n",
+            false,
+        ),
+        "witness" => (
+            "sommelier witness serve [--listen 127.0.0.1:7310] [--data DIR] [--token-file FILE] [--stale-min 5]",
+            "Runs the high availability witness as a plain HTTP service, apart from both hubs. `promote --witness URL` points at it.\n",
             false,
         ),
         "snapshot" | "replay" => (

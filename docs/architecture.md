@@ -103,7 +103,7 @@ Who owns which state:
 | git branches and main | git. The lander is the only writer of main | hub through the branch sweep |
 | backlog content (tasks and briefs) | brain, through `sommelier task add` | scheduler |
 | role leases and their epochs (coordinator, brain, lander, run keeper, github keeper) | hub, by the election rule of section 13 | every command that needs a role |
-| the hub lease itself | a witness outside the hub: one key in the Cloudflare Worker's KV | primary hub, standby hub, clients |
+| the hub lease itself | a witness outside the hub: `sommelier witness serve` on a host apart from both hubs | primary hub, standby hub, clients |
 
 Data flow of one task: brain adds task and brief → hub validates and stores → tick places it (lease to our slot,
 offer to a guest) → supervisor pulls it with `next --wait`, makes the worktree, builds the prompt (guide plus brief
@@ -917,7 +917,7 @@ Estimates are worker minutes, median and 90th percentile. C is Gemini 4 Carbon m
 | 9 | `quota-live`, C | `bus/`. `src/agent/quota_poll.rs`, `src/quota/{apply,api}.rs`, `ui/views/pools.js`, `tests/quota_live.rs` | The poller of 6.4 inside the supervisor, op `quota.report`, tables QUOTA_SAMPLE, METER, SPEND, ESTIMATE, the pools part of `/api/state`, the pools view of 6.4 and 7.7, the COORD_BUDGET alert at 70 percent (13.6) | The poller on fixture folders reports each sample once, also after a restart (offsets kept). A report for another owner's meter is refused. A probe that fails three times turns off and raises one alert. The pools JSON matches the fixture | 4, 5, 7 | Double counting of spend when a session file is read twice: key by file and offset | 120 / 180 |
 | 10 | two rows: `land-state`, H and `regress-state`, C | `bus/`. Row a: `src/land/*`, `src/cli/{land,run}.rs`, `ui/views/{landing,runs,branches}.js`, and in `swarm/` the three lines in `lander.sh` and `run-title.sh` that call `land next`, `land result`, `run register`, `run result`. Row b: `src/regress/*`, `src/cli/metric.rs`, `ui/views/metrics.js` | Row a: LANDING, BATCH, BRANCH, RUN tables, READY from a trusted sender is enqueued, branch sweep 4.3, unregistered run alert. Row b: METRIC and BASELINE, rule 4.5, creation of `reference_run` and `bisect` tasks | Row a: an orphan branch raises one alert and one triage task. A landed branch of ours is deleted after the keep time, a guest's never. Queue unique by ref and sha. Row b: the rule on fixture rows flags a real drop, ignores noise inside the MAD guard, asks for more runs below `min_runs` | 4, 8 (row a also 2, row b also 3) | Row a touches the two shell files of steps 2 and 3: only after both landed | a 120 / 180, b 90 / 150 |
 | 11 | `scheduler`, C. One Neon high row only if STUCK | `bus/`. `src/plan/{mod,score,assign,invariants,sim}.rs`, `src/role/eligible.rs`, `src/cli/plan.rs`, `tests/plan.rs`, `tests/fixtures/plan/*` | `plan()` of 4.1 with admission 7.1 and drain 7.2, DECISION rows, shadow comparison, `plan --dry`, `plan --explain`, `sim`, `pause`, `resume`, safe mode. The full election of 13.3: quota runway, planned handover, hysteresis | 20 golden scenarios: work conserving, caps, scope lock, cheapest class, aging, each admission reason, resume boost and pool exclusion, backlog alert, reserve. Determinism: the same state in 100 shuffled input orders gives byte equal actions. An invariant violation gives only the alert. `sim` on a fixture log reproduces its DECISION rows. Roles: a candidate short of runway is skipped, a holder in drain hands over with no vacant gap, a fourth change in one hour freezes the role | 8, 9 | Hidden order dependence (hash map iteration): use ordered maps everywhere in `plan` | 200 / 330 |
-| 12 | two rows: `agent-loop`, H and `ha-standby`, C | `bus/`. Row a: `src/agent/{lease_loop,checkpoint,rescue,launch,sweep}.rs`, `src/cli/agent.rs` (run), `tests/agent_loop.rs`, and in `swarm/` new `hook-codex.sh`, `hook-agy.sh`, `hook-claude.sh`. Row b: `src/ha/*`, `src/cli/{standby,promote,drill}.rs`, `src/client.rs` (list of hub addresses), `tests/ha.rs`, `cloudflare/worker.js` (the witness key) | Row a: `sommelier agent run`: hello with capacity, `next --wait`, worktree, prompt from guide plus brief plus resume note, hook 5.4, checkpoint forward, exit handling of 4.2, rescue ref of 7.3, worktree sweep, reading of `.pause` and `.gentle`, and starting a role seat (guide plus takeover page as the prompt). Row b: the standby of 13.5 (follows the log, keeps a copy, refuses to serve), the witness heartbeat, `promote`, self fencing, the drills of 13.7 | Row a, with a fake hook: a task runs to READY and is delivered. A child killed in the middle leaves a rescue ref and a requeue with the checkpoint. A quota error file pauses the pool and requeues with the exclusion. Two supervisors never run the same task. Row b: `drill coordinator-dies` passes under `ha.target_recover_sec`. `drill hub-dies`: the standby answers 503 until promoted, clients move to it by their address list, the returning primary steps down and reports its orphan tail. A standby log is byte equal to the primary log | 6, 7, 8, 9 (row b: 4, 7) | Row a: the rescue ref pushes to the fork, needs open decision 4. Row b: nothing of it is switched on before open decision 3 | a 150 / 240, b 120 / 200 |
+| 12 | two rows: `agent-loop`, H and `ha-standby`, C | `bus/`. Row a: `src/agent/{lease_loop,checkpoint,rescue,launch,sweep}.rs`, `src/cli/agent.rs` (run), `tests/agent_loop.rs`, and in `swarm/` new `hook-codex.sh`, `hook-agy.sh`, `hook-claude.sh`. Row b: `src/ha/*`, `src/cli/{standby,promote,drill}.rs`, `src/client.rs` (list of hub addresses), `tests/ha.rs`, `src/ha/witness_server.rs` and `src/cli/witness.rs` (the witness service) | Row a: `sommelier agent run`: hello with capacity, `next --wait`, worktree, prompt from guide plus brief plus resume note, hook 5.4, checkpoint forward, exit handling of 4.2, rescue ref of 7.3, worktree sweep, reading of `.pause` and `.gentle`, and starting a role seat (guide plus takeover page as the prompt). Row b: the standby of 13.5 (follows the log, keeps a copy, refuses to serve), the witness heartbeat, `promote`, self fencing, the drills of 13.7 | Row a, with a fake hook: a task runs to READY and is delivered. A child killed in the middle leaves a rescue ref and a requeue with the checkpoint. A quota error file pauses the pool and requeues with the exclusion. Two supervisors never run the same task. Row b: `drill coordinator-dies` passes under `ha.target_recover_sec`. `drill hub-dies`: the standby answers 503 until promoted, clients move to it by their address list, the returning primary steps down and reports its orphan tail. A standby log is byte equal to the primary log | 6, 7, 8, 9 (row b: 4, 7) | Row a: the rescue ref pushes to the fork, needs open decision 4. Row b: nothing of it is switched on before open decision 3 | a 150 / 240, b 120 / 200 |
 
 Sum: about 1,670 worker minutes at the median, about 2,650 at the 90th percentile. Twelve steps, fourteen rows.
 
@@ -943,8 +943,8 @@ Wall clock with 4 workers and enough budget: wave A about 1.5 hours, B 2 hours, 
 With today's budget stop of 480 worker minutes a day it is three to five days (open decision 1).
 
 Small jobs outside the twelve steps, for Codex or a Hydrogen low row, each under one hour: P2 above.
-`cloudflare/worker.js` with `wrangler.toml` and the hub's push of a redacted snapshot every 60 seconds (status
-page and stale alarm). `sommelier scan` (shingle comparison of added lines against the prior art folders, after `git pull`
+The hub's push of a redacted snapshot to the witness (`PUT /status`) every 60 seconds (status page; the stale
+alarm is derived from the witness heartbeat). `sommelier scan` (shingle comparison of added lines against the prior art folders, after `git pull`
 there). The release script that builds both binaries and writes their SHA 256 into the policy. The three line
 pointer files of 8.7. Swapping `say` for `sommelier agent exec` in the two launcher scripts.
 
@@ -1117,17 +1117,19 @@ control plane. The game findings in STATE.md are the brain's notes and stay a fi
 
 ### 13.5 Hub availability
 
-The honest cheap design is a warm standby that is an ordinary bus client, plus a witness key in the Cloudflare
-Worker we already planned. A Worker with a Durable Object as a relay would give automatic promotion with a real
-compare and set, at the price of a second implementation of the hub's rules in JavaScript. It is not worth it now.
+The honest cheap design is a warm standby that is an ordinary bus client, plus a witness: a small HTTP service,
+`sommelier witness serve`, that runs on any host apart from both hubs (another machine, VM, container or provider).
+It is part of the same binary, so nothing is tied to one hosting provider, and it keeps its one record behind a
+single lock, so the epoch compare and set is exact.
 
 * **Replicated log.** `sommelier standby --of <hub address>` connects with a `replica` token, reads the log from its
   last id and appends the same lines with the same ids to its own `bus.jsonl`. The protocol already guarantees
   order without gaps, so the copy is exact and lags by seconds. It applies them to its own `state.db`.
 * **Shipped every 5 minutes.** A bundle of what is not in the log: policy versions, briefs, and the file of salted
   token hashes (hashes verify members, they cannot issue or reveal a token). The standby is the second place.
-* **Witness.** The primary writes `{holder, epoch, heartbeat}` to one KV key with the status push every 60
-  seconds. The Worker's cron raises the alarm when it is 5 minutes old.
+* **Witness.** The primary writes `{holder, epoch, heartbeat}` to the witness (`POST /witness/heartbeat`) with the
+  status push every 60 seconds. The witness reports the record as stale, and its status page raises the alarm, when
+  the heartbeat is 5 minutes old (`--stale-min`).
 * **Promotion.** The standby refuses to serve (HTTP 503 "not primary, epoch N") until all of this holds: the
   witness heartbeat is older than `ha.witness_stale_min` (10), the standby itself cannot reach the primary, and the
   owner confirms with `sommelier promote --confirm <code>` (a promotion credential that is valid for this one command
@@ -1182,7 +1184,7 @@ one. Each drill and each real failover writes it as a FACT. The UI shows the las
 | a hostile or confused guest is elected | only members named in the policy and opted in, only the limited scope enforced by the hub, the owner's veto, every action in the log by role and epoch |
 | instructions smuggled through the handover | the takeover page is generated by the binary. The note of the previous holder is printed after `DATA:` |
 | the standby's operator | sees what every member sees plus token hashes. Chosen by the owner, named in the policy |
-| the witness is down | a Cloudflare outage cuts guests off anyway. With a standby configured the primary self fences, which pauses new leases for our own workers too. Accepted, and visible as an alert |
+| the witness is down | run it on a host apart from both hubs and their tunnel. With a standby configured the primary self fences, which pauses new leases for our own workers too. Accepted, and visible as an alert |
 | election on a wrong meter | a limit message always beats a number. A wrongly elected seat dies fast and the cooldown keeps it out |
 
 ### 13.9 Where it is built
