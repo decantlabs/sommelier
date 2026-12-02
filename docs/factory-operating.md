@@ -4,8 +4,8 @@ For the owner of a hub. The design is `docs/factory.md`. The hub itself is `bus/
 **owner's hands** cannot be done by an agent or by the hub: they are GitHub settings or a rented server. Where a
 command does not exist yet, this page says what is planned and invents no flags.
 
-Status today: every part of the factory is wired into the hub and tested together (`bus/tests/e2e.rs`). Nothing of it
-is on by default. A hub is switched on with `sommelier serve --factory FILE`, a local TOML file (see
+Every part of the factory is wired into the hub and tested together (`bus/tests/e2e.rs`). Nothing of it is on by
+default. A hub is switched on with `sommelier serve --factory FILE`, a local TOML file (see
 `swarm/factory.example.toml`, one table per part, every key explained). The numbers that are policy (tier rules,
 review rule, audit share, verify limits, quorum, proof of work bits) come from the published policy when the hub
 starts, and a policy switch that says `off` vetoes a part the file enables. At start the hub prints one line,
@@ -15,9 +15,9 @@ override`), and walks one patch from the join of a stranger to its landing, then
 `sommelier factory status --data DIR` prints the submissions, reviews, landing queue, tiers and run orders of a hub
 data folder, and `sommelier op OP JSON` sends one module request.
 
-## 1. Before the repositories go public (phase F0)
+## 1. Repository settings
 
-All of these must be true. Each has a check.
+These are GitHub settings of the target repository. Each has a check.
 
 1. **Pull requests limited to collaborators.** Owner's hands: repository settings, pull request access. Check:
    an account with no rights cannot open a pull request.
@@ -29,11 +29,8 @@ All of these must be true. Each has a check.
    `landing/test` branch whose workflow file always succeeds still cannot be merged. This is the second lock of
    `docs/factory.md` 8.5.
 3. **Private vulnerability reporting switched on.** Owner's hands. `CONTRIBUTING.md` sends security reports there.
-4. **The scrub.** No old name, no real hostname and no path with a user folder in any file or in the history that
-   goes public. Done when a search for those strings is empty. A scrub script does not exist yet, so the check is
-   a search you run yourself. Also confirm that no token, key file or hub secret was ever committed.
-5. **`.github/**` is a hold path** in the policy, so a patch can never change what checks it.
-6. **The documents are in place:** `CONTRIBUTING.md`, `bus/docs/JOIN.md` and the folder table in `README.md`.
+4. **`.github/**` is a hold path** in the policy, so a patch can never change what checks it.
+5. **No secret in the history.** No token, key file or hub secret was ever committed.
 
 ## 2. Switching joining on
 
@@ -64,8 +61,8 @@ The limits per address block and the public read of the bus are the `[door]` tab
   the hub data folder is planned and is not built. It must never be written to the log or served.
 * **The push key** is on the lander machines only, never on the hub server.
 * **Role seat tokens** are issued with `sommelier token add` on the hub machine and handed over privately.
-* Network addresses of members are personal data and may not reach the log. They go to a side store that is
-  planned.
+* Network addresses of members are personal data and may not reach the log. They stay in the side stores of the
+  hub data folder (`door.db` of the front door, `report_side.db` of the test network), never in `state.db`.
 
 ### The front door
 
@@ -102,32 +99,11 @@ copied as they are, and a public address to change).
 * A stolen maintainer key is removed by a guarded change on main by another maintainer, then its approvals are
   audited.
 
-## 5. Checklist before the first verify run
+## 5. Before the first verify run
 
-The workflow templates in `templates/workflows/` were written from memory without network access and never run.
-Check each point against the live GitHub documentation first. Mark it when done.
-
-* [ ] 1. The dispatch endpoint answers 204 without a run id. Check whether the API can now return the run id.
-* [ ] 2. The version header `X-GitHub-Api-Version: 2022-11-28` is still accepted.
-* [ ] 3. The list of runs with `event=workflow_dispatch`: which field holds the `run-name`, and that a run appears
-  within the wait of three minutes.
-* [ ] 4. The jobs endpoint with `filter=latest` and the fields `steps[].conclusion` and `steps[].number`.
-* [ ] 5. A job that hits `timeout-minutes` reports `failure` or `timed_out`, and which step is marked.
-* [ ] 6. `permissions: {}` still lets `actions/checkout` read a public repository. If not, `contents: read`.
-* [ ] 7. A token with `actions: write` and `contents: read` is the least that may dispatch, and `actions: read` is
-  enough for reading runs and jobs. Use a fine grained token.
-* [ ] 8. The limits of `workflow_dispatch` inputs, their number and the size of a value.
-* [ ] 9. `docker run --network none --read-only --cap-drop ALL` works on the `ubuntu-24.04` hosted image with the
-  workspace mounted, and `jq` is installed there.
-* [ ] 10. The current major version and commit SHA of `actions/checkout`, `actions/upload-artifact`,
-  `actions/download-artifact` and `actions/attest-build-provenance`, and the permissions the attestation needs.
-* [ ] 11. The ruleset can require the workflow `factory-batch` from the default branch, and the job `name:` is
-  the check name. The check run has the app `github-actions` and the path of the workflow in its run.
-* [ ] 12. `github.event.repository.default_branch` is set for a push event.
-* [ ] 13. The Free plan limits: 20 concurrent jobs, and the rate limits for dispatch and for reading runs.
-* [ ] 14. An attestation can be verified by the client with `gh attestation verify`, offline or against the API.
-
-Also fill the `PROJECT` placeholders in each template. The `candidate` channel needs a second trigger in the
+The workflow templates in `templates/workflows/` have not been run against the live GitHub API. Work through the
+list "Points to check against the live documentation before first use" in `templates/workflows/README.md` first,
+and fill the `PROJECT` placeholders in each template. The `candidate` channel needs a second trigger in the
 release workflow that is not built. `factory-batch` fails closed for guarded entries until the maintainer
 signature check exists, so guarded changes cannot land through it yet.
 
@@ -136,7 +112,7 @@ signature check exists, so guarded changes cannot land through it yet.
 From the narrowest to the widest.
 
 * **Pause a pool or scope:** `sommelier pause <SCOPE>` and `sommelier resume <SCOPE>`. On a runner machine the
-  file `$SOMMELIER_RUNS/.pause` stops new title runs.
+  file `$SOMMELIER_RUNS/.pause` stops new target runs.
 * **Stop new joins:** `sommelier serve --join off` (see section 2 for what it also does).
 * **Policy switches:** the `[switch]` table has `intake`, `tier0_coding` and `candidate_builds`, each `off`,
   `shadow` or `enforce`, and all are `off` by default. With `intake = "off"` nothing new comes in and members keep

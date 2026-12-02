@@ -42,7 +42,7 @@ contract (`SOMMELIER_TASK`, `SOMMELIER_ATTEMPT`, `SOMMELIER_BRANCH`, `SOMMELIER_
 outside the container.
 
 What it does not protect:
-* **The network is not limited.** Design 7.5 wants egress limited to the vendor, the git remote, the crate
+* **The network is not limited.** `docs/factory.md` 7.5 asks for egress limited to the vendor, the git remote, the crate
   registry and the hub. A plain rootless runtime cannot do that, because it has no list of allowed hosts. The
   worker can reach every address the machine can reach, including the local network. A hostile patch can send
   anything the container can read to the outside. What it can read is the worktree and the mounted vendor login.
@@ -139,7 +139,7 @@ fix line and exits with code 3, and a hook start fails with one line instead of 
 A coding worker builds main plus its own change and nothing else. A review order is read only. Building
 someone else's unreviewed patch (kind `reproduce`) is offered only to level `container`.
 
-## Limits found while building this
+## Known limits
 
 * Only shell hooks (`hook-*.sh`) run in the container. A `.cmd` or `.bat` hook is refused at level `container`.
 * A Windows host reaches level `container` only through WSL2 or a podman machine. Host paths are then passed

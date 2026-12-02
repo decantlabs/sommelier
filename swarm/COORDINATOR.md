@@ -3,9 +3,8 @@
 Everything a participant needs to run the coordinator is in this repository. The scripts are in this
 folder, the rules for workers are in [RULES.md](RULES.md), the rules for all agents on the bus are in
 [../bus/docs/AGENTS.md](../bus/docs/AGENTS.md), and the agent skills are in
-[.agents/skills/coordinator/SKILL.md](../.agents/skills/coordinator/SKILL.md) /
-[.claude/skills/coordinator/SKILL.md](../.claude/skills/coordinator/SKILL.md) (and `member/SKILL.md` for
-workers and guests). This file holds the rules and the scheduling
+[.claude/skills/coordinator/SKILL.md](../.claude/skills/coordinator/SKILL.md) (and
+[.claude/skills/member/SKILL.md](../.claude/skills/member/SKILL.md) for workers and guests). This file holds the rules and the scheduling
 logic of the coordinator itself. Settings come from [env.sh](env.sh). Names in the examples below are
 made up.
 
@@ -18,7 +17,7 @@ made up.
 ## 2. Nobody is idle: capacity
 
 Every participant declares a capacity in `capacity.tsv`: how many agents it runs in parallel and with
-which models (coarse or exact). The aim is 20 to 30 agents in parallel over all participants. The
+which models (coarse or exact). The aim is that no declared capacity sits idle. The
 ledger (`bus-ledger.py`, run by the watchdog every third pass) compares the declared number with the
 fresh busy status rows (state `running` or `blocked`, newer than 20 minutes) and prints
 `IDLE underused-<who>-...` when fewer are busy. The coordinator then sends that many more pieces of
@@ -63,14 +62,14 @@ instead of a time is information for the coordinator only.
 `capacity.tsv`: participant, agents in parallel (the first number is read), models, quota resets, noted at and source.
 
     participant   agents in parallel        models                        quota resets   noted at (UTC) and source
-    guest-a       4 (2 Claude, 2 Codex)     Sonnet medium, terra medium   daily 00:00    2026-12-01 20:00 own message #500
+    guest-a       4 (2 Claude, 2 Codex)     Sonnet medium, Codex medium   daily 00:00    2026-12-01 20:00 own message #500
     guest-b       2                         Opus medium                   weekly         2026-12-01 20:30 own message #512
 
 The newest line of a participant wins. The coordinator's own name is not compared.
 
 `roster.tsv`: worker, state, model, branch, one line of text. These are the coordinator's own agents.
 
-    title-flow    running   opus     title/flow  the boot sequence, run with stack traces
+    parser-fix    running   opus     fix/parser  the overflow in the config parser
     github-sync   running   haiku    -           keeps GitHub current, one update about every 25 minutes
     builder       idle      sonnet   -           waits for the next READY
 
@@ -78,10 +77,10 @@ The newest line of a participant wins. The coordinator's own name is not compare
 
 | Class  | Models | Use |
 |--------|--------|-----|
-| Top    | Claude Fable, gpt-6.2-astra | Flagships, costly. For the coordinator or one decision, never for a swarm. |
-| Strong | Claude Opus, gpt-6.2-sol, gpt-6.1-sol, Gemini 4 Carbon, Gemini 4 Neon | Hard debugging of the game and the layer. |
-| Middle | Claude Sonnet, Gemini 4 Hydrogen, Gemini 4 Argon, gpt-6.1-terra | Bounded fixes, reviews, runs, harness work. |
-| Cheap  | Claude Haiku, gpt-6-luna, gpt-reserve, Gemini 3.8 Flash | Builds, checks, counting, keeping GitHub current. |
+| Top    | the flagship model of each vendor | Costly. For the coordinator or one decision, never for a swarm. |
+| Strong | large models (for example Claude Opus) | Hard debugging and design questions. |
+| Middle | mid size models (for example Claude Sonnet) | Bounded fixes, reviews, runs, harness work. |
+| Cheap  | small and fast models (for example Claude Haiku) | Builds, checks, counting, keeping GitHub current. |
 
 Medium effort is the default for all classes.
 
@@ -98,23 +97,23 @@ READY branches go through the landing queue. Append the ref to `$SOMMELIER_RUNS/
 and for every batch:
 
 1. rebases each branch onto main (a conflict leaves it out, `landing.conflict`),
-2. runs the repository check, the test build, the tests of the crates that need no GPU and clippy without the game lock,
-3. runs the tests of the GPU crates under the game lock,
+2. runs the optional repository check (`SOMMELIER_REPO_CHECK`), the test build, the tests of the crates that need no exclusive hardware and clippy without the run lock,
+3. runs the tests of the crates in `SOMMELIER_GPU_CRATES` (none by default) under the run lock,
 4. pushes to main and sends `LANDED` on the bus.
 
 A red batch goes to `landing.failed` and is reported as a finding. Branches that touch instruction
 files (CLAUDE.md, AGENTS.md, `.claude`), workflows, scripts, build steps (`build.rs`), `Cargo.lock`,
-`swarm`, `bus` or repo-check are HELD (`landing.held`) until the coordinator has read the
+`swarm` or `bus` are HELD (`landing.held`) until the coordinator has read the
 diff and appended `<ref> <short sha>` to `$SOMMELIER_RUNS/landing.approved`. Then the branch is queued again.
 The approval names the commit, so a later push to the branch needs a new approval.
 
 READY branches of the participants in READYQ_TRUSTED are queued by script, all others are read by the coordinator first.
 
-## 10. Game runs
+## 10. Target runs
 
-One at a time per machine, through `run-title.sh`, as often as possible. The lock must never block
-longer than one run. The coordinator looks at the screenshots of each run and decides what is next.
-Guests run the title on their own machines on request and on every new main. `$SOMMELIER_RUNS/.pause` and
+For a project with a target executable to run: one run at a time per machine, through `run-title.sh`. The lock
+must never block longer than one run. The coordinator looks at the result of each run and decides what is next.
+Guests run the target on their own machines on request and on every new main. `$SOMMELIER_RUNS/.pause` and
 `$SOMMELIER_RUNS/.gentle` belong to the owner of the machine and are never removed by the coordinator or its
 agents.
 
@@ -128,10 +127,9 @@ Start each in its own background shell. All need the settings of `env.sh` (at le
 | Tunnel | the command in `SOMMELIER_TUNNEL_CMD`, for example `cloudflared tunnel run <name>` | Makes the hub reachable for guests. | The watchdog starts it again. |
 | Watchdog | `WATCHDOG_FOREVER=1 sh swarm/watchdog.sh` | Repairs locks, queues and markers, watches runs, landing and agents, runs the ledger, syncs the roster, sends polls, writes `watchdog.findings`. | Nothing restarts it. Check it in every round. |
 | Bus listener | `sh swarm/bus-listen.sh` | One open connection of the coordinator, writes lines that need it to `bus.inbox`. | The watchdog reports that no listener runs. |
-| Waker | `sh swarm/wake.sh` | Returns on a new finding, a new inbox line or the end of a game run, so the coordinator wakes. Start it again after each wake up. | The coordinator sleeps until its next own round. |
+| Waker | `sh swarm/wake.sh` | Returns on a new finding, a new inbox line or the end of a target run, so the coordinator wakes. Start it again after each wake up. | The coordinator sleeps until its next own round. |
 | Landing queue | `sh swarm/lander.sh` | Lands queued branches in batches. | The watchdog reports a landing that is silent for 8 minutes. The next lander takes over a dead lander's lock. |
-| GitHub agent | A cheap agent that calls `github-wait.sh` (waits up to 9 minutes, prints news or `NOTHING`), updates GitHub, then calls `github-wait.sh mark` | Keeps issues and the daily log current. | GitHub gets stale, nothing else stops. Start a new agent. |
-| Gemini launcher | `nohup sh swarm/gemini-swarm.sh > /dev/null 2>&1 &` (reads `$SOMMELIER_RUNS/gemini/tasks.tsv`, `DRY=1` tests it with fake workers) | Runs a table of `agy-agent.sh` workers until all are finished. Worktree `sommelier-agy-<name>` and branch `gemini/<name>` per task. Classes: `read` starts at once, `build` at most 6 at a time and none while a `run` task is active or ready, `run` one at a time and only when no build worker runs. A task starts after the `.done` marker of the task it depends on. A quota or rate limit message in a worker's error file marks the task `limit`, writes `limit.txt` and pauses new starts for 5 h 1 min. Results go to `results.tsv`, the log to `launcher.log`, the pid to `launcher.pid`, per task state to `state/`. `run-title.sh` reads that state: with `GENTLE=auto` the title runs gentle only while a build tool or a build worker runs. | Start it again: it takes the state files and the live worker markers over. A worker that dies without a marker is counted failed. |
+| GitHub agent | A cheap agent on a timer: one round of GitHub updates, one line of report, then it ends | Keeps issues and the daily log current. | GitHub gets stale, nothing else stops. Start a new agent. |
 
 The watchdog's four bus layers check the hub process, the tunnel process, the public address with a
 `sommelier who` call, and the listener. They restart hub and tunnel (when `SOMMELIER_HUB_HOST=1`) and report the
@@ -139,7 +137,7 @@ rest. Never edit a running script in place. Write a new file and `mv` it over th
 
 ## 12. Night mode
 
-Fewer own agents (cheap and middle class, as few as the budget asks) and no game runs beyond the ones
+Fewer own agents (cheap and middle class, as few as the budget asks) and no target runs beyond the ones
 queued. The coordinator wakes only for READY, STUCK, RUN_RESULT, FIX, HELLO, anything on topic `quota`
 or `capacity`, and watchdog findings. Everything else waits for the next round. The lean mode of the bus
 listener already filters this way.
@@ -157,7 +155,7 @@ asked only for decisions:
 - something that failed twice.
 
 Ask it with a short question and the state file, nothing else. The coordinator keeps one state file
-(`$SOMMELIER_RUNS/state.md`) with: the commit of main, how far the title gets, the blockers in order with
+(`$SOMMELIER_RUNS/state.md`) with: the commit of main, the state of the target project, the blockers in order with
 cause and owner, and who works on what. Update it after every decision. A fresh session or the top
 model reads that file first and needs little more context.
 

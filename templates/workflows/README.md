@@ -50,7 +50,7 @@ What a project fills in:
 
 * the pinned commit of each `uses:` action and the digest of the build image,
 * the hub paths of the bundle (`/api/bundle/<sha256>`) and of the done condition (`/api/order/<id>/done_when`),
-  which the hub wave defines,
+  which the hub defines,
 * the dependency fetch, the selection of the touched crates, the build and the test commands.
 
 ## factory-batch.yml
@@ -94,13 +94,13 @@ that main still refuses the merge because the required workflow of the default b
 On a push to the default branch: builds the release binaries, creates a provenance attestation and attaches
 both to a release named `main-<12 characters of the commit>`. Testers run only builds with this attestation. The
 build job has `contents: read`. Only the publish job has write permissions, and it uses the token GitHub gives
-the run. The `candidate` channel of section 9.2 needs a second trigger, which a later wave adds.
+the run. The `candidate` channel of `docs/factory.md` 9.2 needs a second trigger, which is not built yet.
 
 What a project fills in: the build command, the binary names, the pinned commits of the actions.
 
 ## Points to check against the live documentation before first use
 
-These were written from memory of long stable features, without network access.
+The templates have not been run against the live GitHub API yet. Check each point first.
 
 1. The dispatch endpoint `POST /repos/{owner}/{repo}/actions/workflows/{file}/dispatches` answers 204 without a
    run id. Check whether the current API can return the run id, which would replace the search by run name.
