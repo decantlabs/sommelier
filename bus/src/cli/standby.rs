@@ -1,4 +1,4 @@
-//! Standby hub follower command (`sommelier standby`, section 13.5, step 12b).
+//! Standby hub follower command (`sommelier standby`, section 13.5).
 
 use std::path::PathBuf;
 use std::process::ExitCode;

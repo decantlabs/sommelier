@@ -204,7 +204,7 @@ fn table_exists(conn: &Connection, table_name: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// Reads active leases from the `LEASE` table if step 8 (`task-queue`) has created it,
+/// Reads active leases from the `LEASE` table if the task queue has created it,
 /// or falls back to `AGENT` rows in state `"running"` so `active_leases` is always truthful.
 fn query_active_leases_for_pool(
     conn: &Connection,
@@ -278,7 +278,7 @@ fn query_active_leases_for_pool(
     Vec::new()
 }
 
-/// Queries tasks waiting on `pool` from the `TASK` table when step 8 (`task-queue`) has created it
+/// Queries tasks waiting on `pool` from the `TASK` table when the task queue has created it
 /// or when pool state is not `Open`.
 fn query_waiting_tasks_for_pool(
     conn: &Connection,

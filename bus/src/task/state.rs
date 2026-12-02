@@ -224,7 +224,7 @@ pub fn priority_level(priority: &str) -> i64 {
     }
 }
 
-/// Deterministic task score for `next` ordering before step 11 scheduler (section 4.1).
+/// Deterministic task score for `next` ordering, used without the scheduler (section 4.1).
 ///
 /// `score(t, now) = level(priority) + min(40, 2 * floor(minutes_ready / 10)) + (25 if attempt > 1 else 0)`
 pub fn task_score(task: &TaskRow, now_sec: u64) -> i64 {
@@ -254,7 +254,16 @@ pub fn split_csv(list: &str) -> Vec<&str> {
 fn placeholder_scope(s: &str) -> bool {
     matches!(
         s.trim().trim_end_matches('.').to_ascii_lowercase().as_str(),
-        "" | "see brief" | "see the brief" | "-" | "n/a" | "na" | "none" | "tbd" | "todo" | "?" | "unscoped"
+        "" | "see brief"
+            | "see the brief"
+            | "-"
+            | "n/a"
+            | "na"
+            | "none"
+            | "tbd"
+            | "todo"
+            | "?"
+            | "unscoped"
     )
 }
 
@@ -289,7 +298,6 @@ pub fn scopes_overlap(a: &str, b: &str) -> bool {
     }
     false
 }
-
 
 /// Checks whether a task has all required fields to enter `ready` (section 3, 4.1).
 pub fn has_required_fields(task: &TaskRow) -> bool {
@@ -339,7 +347,7 @@ pub fn is_admissible_ready(
     })
 }
 
-/// Selects the next ready task in `(score desc, id asc)` order (section 4.1, step 8).
+/// Selects the next ready task in `(score desc, id asc)` order (section 4.1).
 pub fn select_next_ready(
     conn: &Connection,
     now_sec: u64,
@@ -359,7 +367,7 @@ pub fn select_next_ready(
         .map(|(score, task)| (task, score, total)))
 }
 
-/// Validates that `result_text` contains a prior art verdict line when required (section 8.6, step 8).
+/// Validates that `result_text` contains a prior art verdict line when required (section 8.6).
 pub fn has_prior_art_verdict(result_text: &str) -> bool {
     for raw_line in result_text.trim_start_matches('\u{feff}').lines() {
         let line = raw_line.trim();
@@ -384,7 +392,7 @@ pub fn has_prior_art_verdict(result_text: &str) -> bool {
     false
 }
 
-/// Validates a `done` submission using `check_result` and the prior art verdict line check (step 8).
+/// Validates a `done` submission using `check_result` and the prior art verdict line check.
 pub fn validate_done_result(
     result_text: &str,
     branch: &str,

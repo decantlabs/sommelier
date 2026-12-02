@@ -1,4 +1,4 @@
-//! Worker exit reason classification (sections 4.2, 5.3, 5.4, 6.1-6.3, and step 7).
+//! Worker exit reason classification (sections 4.2, 5.3, 5.4, 6.1-6.3).
 //!
 //! Exit classification order (section 5.4):
 //! 1. killed by the supervisor (timeout, disk, run kill, stop) -> `killed`
@@ -332,7 +332,7 @@ fn match_quota_in_text(
         }
     }
 
-    // 3. Default vendor patterns (sections 5.3, 6.1, 6.2, 6.3, and gemini-swarm.sh)
+    // 3. Default vendor patterns (sections 5.3, 6.1, 6.2, 6.3)
     let gemini_patterns = [
         "RESOURCE_EXHAUSTED",
         "Individual quota reached",
@@ -493,7 +493,7 @@ pub fn parse_reset_info(text: &str, now_sec: u64) -> (Option<u64>, Option<u64>) 
     (None, None)
 }
 
-/// Parses `Resets in XhYmZs` into total seconds (section 5.3 and F3).
+/// Parses `Resets in XhYmZs` into total seconds (section 5.3).
 pub fn parse_resets_in_duration(text: &str) -> Option<u64> {
     let re = Regex::new(r"(?i)Resets\s+in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?").ok()?;
     for caps in re.captures_iter(text) {

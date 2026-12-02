@@ -1,4 +1,4 @@
-//! Task backlog, leases, offers, and checkpoints (sections 3, 4.1, 4.2, 5.2, step 8).
+//! Task backlog, leases, offers, and checkpoints (sections 3, 4.1, 4.2, 5.2).
 
 pub mod board;
 pub mod reaper;
@@ -488,7 +488,7 @@ fn require_orchestrator(ctx: &OpContext<'_>, op: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Handles `task.*` module ops from clients (section 5.2, step 8).
+/// Handles `task.*` module ops from clients (section 5.2).
 pub fn on_op(
     ctx: &mut OpContext<'_>,
     op: &str,

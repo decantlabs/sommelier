@@ -1458,16 +1458,27 @@ async fn browser_session_cookie_auth() {
         .next()
         .unwrap()
         .to_owned();
-    assert!(cookie_pair.starts_with("sommelier_session="), "{cookie_pair}");
+    assert!(
+        cookie_pair.starts_with("sommelier_session="),
+        "{cookie_pair}"
+    );
 
     // 3. Authenticated GET /api/session & GET /api/state using only the Cookie header.
-    let (head, body) = http(&hub, &get("/api/session", &format!("Cookie: {cookie_pair}\r\n"))).await;
+    let (head, body) = http(
+        &hub,
+        &get("/api/session", &format!("Cookie: {cookie_pair}\r\n")),
+    )
+    .await;
     assert!(head.starts_with("HTTP/1.1 200"), "{head} {body}");
     let sess: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(sess["authenticated"], true);
     assert_eq!(sess["name"], "alice");
 
-    let (head, body) = http(&hub, &get("/api/state", &format!("Cookie: {cookie_pair}\r\n"))).await;
+    let (head, body) = http(
+        &hub,
+        &get("/api/state", &format!("Cookie: {cookie_pair}\r\n")),
+    )
+    .await;
     assert!(head.starts_with("HTTP/1.1 200"), "{head} {body}");
     let state: Value = serde_json::from_str(&body).unwrap();
     assert!(state.get("hub").is_some(), "{state}");
@@ -1477,7 +1488,9 @@ async fn browser_session_cookie_auth() {
     let mut ws_req = format!("{}/?since=1", hub.url)
         .into_client_request()
         .unwrap();
-    ws_req.headers_mut().insert("cookie", cookie_pair.parse().unwrap());
+    ws_req
+        .headers_mut()
+        .insert("cookie", cookie_pair.parse().unwrap());
     ws_req
         .headers_mut()
         .insert("origin", format!("http://{addr}").parse().unwrap());
@@ -1515,6 +1528,10 @@ async fn browser_session_cookie_auth() {
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert!(head.contains("Max-Age=0"), "{head}");
 
-    let (head, _) = http(&hub, &get("/api/state", &format!("Cookie: {cookie_pair}\r\n"))).await;
+    let (head, _) = http(
+        &hub,
+        &get("/api/state", &format!("Cookie: {cookie_pair}\r\n")),
+    )
+    .await;
     assert!(head.starts_with("HTTP/1.1 401"), "{head}");
 }

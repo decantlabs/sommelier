@@ -47,9 +47,8 @@ in id order, with no gap and no duplicate between them.
 The hub sends a WebSocket ping every 30 seconds. Clients should answer pongs
 (every WebSocket library does) and should send their own ping every 30 seconds
 as well. Reverse proxies and tunnels commonly close a WebSocket that stays
-completely silent for roughly a minute or two; neither Cloudflare nor most
-other providers publish an exact number, so the 30 s interval is kept well
-under any plausible one rather than tuned to a specific figure.
+completely silent for roughly a minute or two, and most providers publish no
+exact number, so the 30 s interval is kept well under any plausible one.
 
 ## 2. Frames
 
@@ -66,7 +65,7 @@ A client that never sends anything (a pure watcher) only ever receives messages.
 ## 3. Message
 
 ```json
-{"id":1234,"ts":"2026-11-24T20:05:11.123Z","from":"alice","role":"member","kind":"READY","topic":"issue/189","body":"phi count bounded","refs":["shaders/ssa-phi-placement","1a2b3c4"]}
+{"id":1234,"ts":"2026-11-24T20:05:11.123Z","from":"alice","role":"member","kind":"READY","topic":"issue/189","body":"overflow fixed","refs":["fix/parser-overflow","1a2b3c4"]}
 ```
 
 | field   | type            | set by | meaning |
@@ -95,7 +94,7 @@ An addressed message, as the tail shows it and on the wire:
 filters with `to=me`. It only says whom a message concerns.
 
 Role addressing: an addressee may be `name/worker`, for one worker of that
-participant (`anna/d3d12-fixes`). The part before the slash must have a token
+participant (`anna/parser-fixes`). The part before the slash must have a token
 as before. The worker part is free text of the names of status rows: 1 to 64
 letters, digits, dash, underscore or dot. It is stored and shown as given.
 A client that filters with `to=me` and no `worker` sees everything for its name,
@@ -117,7 +116,7 @@ for everyone, for its name alone and for `name/W`, and not those for
 | `TASK`        | orchestrator | offers a work package. body: `scope: ... \| files: a.rs,b.rs \| done: ...` |
 | `ACCEPT`      | anyone       | takes a TASK or RUN_REQUEST. same topic, refs: `#<id>` of it |
 | `DECLINE`     | anyone       | declines it, body says why |
-| `RUN_REQUEST` | anyone       | asks a test machine for a run. refs: commit. body: `env: K=V K2=V2 \| secs: 120 \| need: os=linux gpu=amd \| report: fps, first error` |
+| `RUN_REQUEST` | anyone       | asks a test machine for a run. refs: commit. body: `env: K=V K2=V2 \| secs: 120 \| need: os=linux gpu=amd \| report: pass count, first error` |
 | `RUN_RESULT`  | anyone       | the outcome, summary lines only joined with ` \| `. same topic, refs: commit |
 | `HELLO`       | anyone       | a node announces itself. body: `os=linux gpu=rx7800 cpu=7700x agent=codex` |
 | `CHAT`        | anyone       | anything else |
@@ -129,7 +128,7 @@ for everyone, for its name alone and for `name/W`, and not those for
 A participant publishes what each of its agents does with one STATUS per agent:
 
 ```json
-{"kind":"STATUS","topic":"agent/p3","body":"placing phi nodes in the SSA pass","refs":["state:running","model:sonnet","branch:shaders/ssa-phi"]}
+{"kind":"STATUS","topic":"agent/p3","body":"fixing the parser overflow","refs":["state:running","model:sonnet","branch:fix/parser"]}
 ```
 
 * `topic` must be `agent/<agent name>` (1 to 64 characters after the slash).
@@ -163,7 +162,7 @@ requests. Frames larger than 8192 bytes are refused.
 ### send
 
 ```json
-{"op":"send","kind":"READY","topic":"issue/189","body":"phi count bounded","refs":["shaders/ssa-phi-placement","1a2b3c4"],"rid":"r1"}
+{"op":"send","kind":"READY","topic":"issue/189","body":"overflow fixed","refs":["fix/parser-overflow","1a2b3c4"],"rid":"r1"}
 ```
 
 `op` may be left out when `kind` is present. `topic`, `body`, `refs` and `to`
@@ -217,13 +216,13 @@ policy hash.
 (or a name) of one sender:
 
 ```json
-{"reply":"roster","ok":true,"agents":[{"owner":"owner","agent":"p3","state":"running","model":"sonnet","branch":"shaders/ssa-phi","text":"placing phi nodes","ts":"2026-11-24T20:05:11.123Z","changed":"2026-11-24T19:40:00.000Z","id":1310,"stale":false}]}
+{"reply":"roster","ok":true,"agents":[{"owner":"owner","agent":"p3","state":"running","model":"sonnet","branch":"fix/parser","text":"fixing the parser","ts":"2026-11-24T20:05:11.123Z","changed":"2026-11-24T19:40:00.000Z","id":1310,"stale":false}]}
 ```
 
 ### log
 
 ```json
-{"op":"log","since":1200,"limit":100,"kinds":["READY","FIX"],"topic":"issue/*","from":["alice"],"to":"me","worker":"d3d12-fixes"}
+{"op":"log","since":1200,"limit":100,"kinds":["READY","FIX"],"topic":"issue/*","from":["alice"],"to":"me","worker":"parser-fixes"}
 ```
 
 All keys optional. With `since`: messages from that id on, at most `limit`
@@ -317,7 +316,7 @@ Authentication uses `Authorization: Bearer <token>`, `Authorization: SommelierKe
 {
   "hub": {"id": 1312, "now": "2026-11-24T20:06:00.000Z"},
   "members": [{"name": "alice", "role": "member", "online": true, "since": "2026-11-24T19:40:02.120Z", "hello": "os=linux gpu=rx7800 agent=codex"}],
-  "agents": [{"owner": "owner", "agent": "p3", "state": "running", "model": "sonnet", "branch": "shaders/ssa-phi", "text": "placing phi nodes", "ts": "...", "changed": "...", "id": 1310, "stale": false}],
+  "agents": [{"owner": "owner", "agent": "p3", "state": "running", "model": "sonnet", "branch": "fix/parser", "text": "fixing the parser", "ts": "...", "changed": "...", "id": 1310, "stale": false}],
   "claims": [{"topic": "issue/186", "holder": "alice", "since": "...", "since_id": 1200}],
   "recent": [ "... the last 200 messages except STATUS, oldest first, as in section 3 ..." ]
 }
@@ -337,8 +336,9 @@ fields where `version` is an integer, `hash` is a lowercase SHA 256 hex
 string, and `policy` is the policy JSON object. The hash covers the compact
 UTF 8 JSON encoding of `policy` with keys sorted in every object.
 
-`sommelier sync` verifies the version and hash and caches the canonical policy in
-`policy/swarm.policy.json` under the client data folder. An older client gets a
+`sommelier sync` verifies the version and hash and caches the canonical policy as JSON in
+`policy/swarm.policy.json` under the client data folder (the source the owner edits and publishes is a TOML
+file, shipped as `bus/policy/swarm.policy.toml`). An older client gets a
 warning in off and shadow modes and an error in enforce mode. The `send CLAIM`
 command uses the cached hash by default.
 
@@ -508,14 +508,14 @@ alert MATRIX_REGRESSION with `data.last_good` and `data.first_bad` when a profil
 `works` on an older build to `fails` on a newer one. The order of builds is the order of their first run orders.
 
 **`sommelier test`** runs one round: machine class, `test.next`, the check of the build with `gh attestation
-verify` (no flag turns it off), the check of the title against the profile, the scenario through the run script
+verify` (no flag turns it off), the check of the local target against the profile, the scenario through the run script
 (`swarm/run-title.sh`), the report, its signature, `report.send`. The client first checks every value of the
 order with the rules of the hub (a name of 1 to 64 letters, digits, `.`, `_` or `-` without `..`, the build as
 hex). The build is one archive file. `gh attestation verify` must succeed with the commit of the order
 (`--source-digest`), `--source-ref refs/heads/main` and `--signer-workflow <repo>/.github/workflows/release.yml`.
 The archive is unpacked with `tar` into a fresh folder, a link inside refuses it, and the run script gets that
 folder as its first argument and nothing else. A failed order check or build check ends the round with an error:
-nothing is run and nothing is sent. A failed title check sends an inconclusive report for the order that was taken
+nothing is run and nothing is sent. A failed target check sends an inconclusive report for the order that was taken
 and runs nothing. The run script refuses a label with a slash, a backslash or two dots. Before the first report of
 a machine `sommelier test` prints what a report holds and that reports are public. `--loop` repeats while the
 pause file does not exist. See `sommelier test --help`.

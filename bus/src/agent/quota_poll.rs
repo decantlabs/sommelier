@@ -1,4 +1,4 @@
-//! Periodic quota poller inside the supervisor (`sommelier agent`, section 6.4 and step 9).
+//! Periodic quota poller inside the supervisor (`sommelier agent`, section 6.4).
 //!
 //! Section 6.4 poller schedule:
 //! - every 10 s: `codex_rollout` — tail new bytes of session files -> samples + `SPEND` (keyed by file and byte offset)

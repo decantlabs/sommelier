@@ -1,6 +1,6 @@
-//! Core schema definitions for `state.db` (section 3, step 4).
+//! Core schema definitions for `state.db` (section 3).
 //!
-//! Core tables delivered in step 4:
+//! Core tables:
 //! - `META`: log cursor, schema version, snapshot id
 //! - `MEMBER`: name -> role, trust, online, last_seen_at, msg_id
 //! - `MACHINE`: owner, machine -> os, gpu, machine_class, gpu_slots, disk_free_gb, agent_version, policy_hash, heartbeat_at, msg_id
@@ -12,7 +12,7 @@
 /// Current schema version stored in `META`.
 pub const SCHEMA_VERSION: u64 = 1;
 
-/// Names of the seven core tables delivered in step 4.
+/// Names of the seven core tables.
 pub const CORE_TABLES: [&str; 7] = [
     "META", "MEMBER", "MACHINE", "CAPACITY", "AGENT", "ALERT", "POLICY",
 ];

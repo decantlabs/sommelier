@@ -1,4 +1,4 @@
-//! Standby hub promotion command (`sommelier promote`, section 13.5, step 12b).
+//! Standby hub promotion command (`sommelier promote`, section 13.5).
 
 use std::path::PathBuf;
 use std::process::ExitCode;

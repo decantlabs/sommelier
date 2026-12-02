@@ -66,7 +66,7 @@ pub fn render(role: GuideRole, vendor: Vendor, policy: &PolicyInfo) -> RenderedG
                     .into(),
             );
             lines.push(
-                "2. Licences: reading the prior art folders is permitted. Adopt patterns with provenance, and port code under a licence that does not fit this project only as a clean rewrite with provenance (repo-check guards licence headers)."
+                "2. Licences: reading the prior art folders is permitted. Adopt patterns with provenance, and port code under a licence that does not fit this project only as a clean rewrite with provenance (a repository check, when set up, guards licence headers)."
                     .into(),
             );
             lines.push(

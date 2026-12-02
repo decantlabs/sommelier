@@ -1,4 +1,4 @@
-//! Derived worker and slot states, capacity tracking, and IDLE alerts (step 1).
+//! Derived worker and slot states, capacity tracking, and IDLE alerts.
 
 pub mod alert;
 pub mod capacity;

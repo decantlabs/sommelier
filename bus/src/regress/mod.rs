@@ -1,4 +1,4 @@
-//! Performance metrics, baselines, and regression rules (step 10b).
+//! Performance metrics, baselines, and regression rules.
 //!
 //! Delivers:
 //! - `METRIC` and `BASELINE` tables (section 3)
@@ -9,7 +9,7 @@
 //!     and creates a `bisect` task (`range last_good..sha`, `priority blocker`, `class game_run`)
 //!   - updates `BASELINE` when a commit is good
 //! - `RegressModule` implementing `StoreModule` (`schema()`, `apply(tx, message)`, `api(state)`)
-//! - TSV and JSON metric parsers for `metrics.tsv` (step 3) and `FACT` messages (`metric/<sha>/<machine_class>`)
+//! - TSV and JSON metric parsers for `metrics.tsv` and `FACT` messages (`metric/<sha>/<machine_class>`)
 
 pub mod rule;
 pub mod schema;
@@ -35,7 +35,7 @@ pub use schema::{
     upsert_baseline, upsert_baseline_tx, upsert_metric, upsert_metric_tx,
 };
 
-/// Numeric columns in `metrics.tsv` (step 3) that can be projected into `METRIC` rows.
+/// Numeric columns in `metrics.tsv` that can be projected into `METRIC` rows.
 pub const NUMERIC_TSV_METRICS: [&str; 6] = [
     "fps_median",
     "fps_p10",
@@ -466,9 +466,9 @@ fn normalize_dim(s: &str) -> String {
     }
 }
 
-/// Parses `metrics.tsv` (step 3 format) or JSON Lines / JSON file content into `MetricRow` entries.
+/// Parses `metrics.tsv` or JSON Lines / JSON file content into `MetricRow` entries.
 ///
-/// Step 3 `metrics.tsv` columns:
+/// `metrics.tsv` columns:
 /// `utc, sha, machine_class, scenario, run_id, label, secs_alive, ended_by, device_removed, unhandled, first_present_s, frames, fps_median, fps_p10, peak_commit_gb, gentle, load_note`
 pub fn parse_metrics_file(
     content: &str,
@@ -526,7 +526,7 @@ pub fn parse_metrics_file(
             continue;
         }
 
-        // Standard 17-column positional layout from step 3 metrics.tsv:
+        // Standard 17-column positional layout of metrics.tsv:
         // 0:utc 1:sha 2:machine_class 3:scenario 4:run_id 5:label 6:secs_alive 7:ended_by
         // 8:device_removed 9:unhandled 10:first_present_s 11:frames 12:fps_median 13:fps_p10
         // 14:peak_commit_gb 15:gentle 16:load_note

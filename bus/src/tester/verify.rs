@@ -55,7 +55,7 @@ pub fn verify_build(
 ) -> Result<(), String> {
     if !plain_repo(repo) {
         return Err(format!(
-            "repo `{repo}` is not of the form owner/name: pass the repository that builds Decant"
+            "repo `{repo}` is not of the form owner/name: pass the repository that builds the artifact"
         ));
     }
     if !plain_commit(commit) {

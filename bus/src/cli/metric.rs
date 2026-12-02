@@ -1,4 +1,4 @@
-//! Performance metric commands (`sommelier metric`, section 5.1, step 10b).
+//! Performance metric commands (`sommelier metric`, section 5.1).
 //!
 //! Commands:
 //! - `sommelier metric add FILE [--data DIR] [--metric NAME] [--json]`

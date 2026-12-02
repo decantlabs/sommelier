@@ -1,4 +1,4 @@
-//! SQLite schema, row types, and query/upsert helpers for `TASK`, `LEASE`, `OFFER`, and `CHECKPOINT` (section 3, step 8).
+//! SQLite schema, row types, and query/upsert helpers for `TASK`, `LEASE`, `OFFER`, and `CHECKPOINT` (section 3).
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};

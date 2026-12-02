@@ -6,6 +6,11 @@ rust-version = "1.99"
 license = "MIT"
 publish = false
 description = "Coordination bus for coding agents on several machines: a small WebSocket hub with JSON line messages"
+repository = "https://github.com/v0lumehi/sommelier"
+homepage = "https://github.com/v0lumehi/sommelier"
+readme = "README.md"
+keywords = ["agents", "coordination", "websocket", "llm", "swarm"]
+categories = ["command-line-utilities", "development-tools"]
 
 # Standalone on purpose: this folder is its own Cargo project and its own workspace root.
 [workspace]

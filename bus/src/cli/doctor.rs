@@ -1,4 +1,4 @@
-//! `sommelier doctor` self-check command (step 6).
+//! `sommelier doctor` self-check command.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

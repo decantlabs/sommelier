@@ -1,4 +1,4 @@
-//! High availability standby hub, witness, promotion, self-fencing, and drills (step 12b, sections 13.5, 13.7).
+//! High availability standby hub, witness, promotion, self-fencing, and drills (sections 13.5, 13.7).
 
 pub mod drill;
 pub mod fence;

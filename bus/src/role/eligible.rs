@@ -1,6 +1,6 @@
 //! Full role eligibility, quota runway, planned handover, and hysteresis (sections 13.1, 13.2, 13.3, 13.6).
 //!
-//! Extends the step 7 heartbeat and policy-order election in `role/elect.rs` with:
+//! Extends the heartbeat and policy-order election in `role/elect.rs` with:
 //! - Quota runway eligibility (`min_runway_min`, `forecast_min / margin >= min_runway_min`)
 //! - Candidate ordering by `(tier asc, runway desc, name asc)` where `runway = forecast_min * conf`
 //! - Planned handover while holder lives when its pool enters `drain`/`closed`/`paused` or its
@@ -27,7 +27,7 @@ use crate::time::rfc3339;
 use super::elect::{RoleAction, RoleCandidate, RolePolicy, RoleTable};
 use super::lease::{LeaseScope, RoleRow, RoleState};
 
-/// Full per-role election policy from `[role.<name>]` including step 11 quota fields (section 5.3).
+/// Full per-role election policy from `[role.<name>]` including the quota fields (section 5.3).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FullRolePolicy {
     #[serde(flatten)]

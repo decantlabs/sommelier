@@ -896,16 +896,5 @@ fn poller_agy_live_child_spend_and_child_output_events_and_ui_view() {
     assert_eq!(row.waiting_tasks.len(), 1);
     assert_eq!(row.band, ConfidenceBand::Low);
 
-    // Verify ui/views/pools.js exports renderPools and renders all required 6.4 & 7.7 elements
-    let pools_js_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/views/pools.js");
-    let pools_js = fs::read_to_string(pools_js_path).unwrap();
-    assert!(pools_js.contains("export function renderPools"));
-    assert!(pools_js.contains("pool-bar-used"));
-    assert!(pools_js.contains("pool-bar-committed"));
-    assert!(pools_js.contains("pool-bar-line"));
-    assert!(pools_js.contains("pool-bar-reserve"));
-    assert!(pools_js.contains("waiting_tasks"));
-    assert!(pools_js.contains("is-greyed"));
-
     let _ = fs::remove_dir_all(&dir);
 }

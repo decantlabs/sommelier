@@ -250,8 +250,7 @@ fn ui_file(ui: &Path, url_path: &str) -> Option<PathBuf> {
     (real.starts_with(&root) && md.is_file() && md.len() <= MAX_FILE).then_some(real)
 }
 
-pub(crate) const QUERY_TOKEN_ERR: &str =
-    "tokens in URL query parameters are not allowed, send Authorization: Bearer <token> or sign in via POST /api/session";
+pub(crate) const QUERY_TOKEN_ERR: &str = "tokens in URL query parameters are not allowed, send Authorization: Bearer <token> or sign in via POST /api/session";
 pub(crate) const SESSION_COOKIE: &str = "sommelier_session";
 
 pub(crate) fn has_query_token(query: Option<&str>) -> bool {
@@ -281,7 +280,9 @@ pub(crate) fn same_origin_ok(host: Option<&str>, origin: Option<&str>) -> bool {
         .strip_prefix("https://")
         .or_else(|| origin.strip_prefix("http://"));
     match rest {
-        Some(o_host) => o_host.trim_end_matches('/').eq_ignore_ascii_case(host.trim()),
+        Some(o_host) => o_host
+            .trim_end_matches('/')
+            .eq_ignore_ascii_case(host.trim()),
         None => false,
     }
 }
@@ -297,9 +298,8 @@ fn is_https(head: &Head) -> bool {
 }
 
 fn session_cookie_header(value: &str, max_age: u64, secure: bool) -> String {
-    let mut s = format!(
-        "{SESSION_COOKIE}={value}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}"
-    );
+    let mut s =
+        format!("{SESSION_COOKIE}={value}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}");
     if secure {
         s.push_str("; Secure");
     }
@@ -402,9 +402,10 @@ async fn route(
                     ));
                     r
                 }
-                Err((code, msg)) => {
-                    Reply::json(code.as_u16(), &serde_json::json!({ "ok": false, "error": msg }))
-                }
+                Err((code, msg)) => Reply::json(
+                    code.as_u16(),
+                    &serde_json::json!({ "ok": false, "error": msg }),
+                ),
             };
         }
         ("/api/session", "DELETE") => {
@@ -422,10 +423,8 @@ async fn route(
                 hub.delete_session(&sid);
             }
             let mut r = Reply::json(200, &serde_json::json!({ "ok": true }));
-            r.extra.push((
-                "Set-Cookie",
-                session_cookie_header("", 0, is_https(head)),
-            ));
+            r.extra
+                .push(("Set-Cookie", session_cookie_header("", 0, is_https(head))));
             return r;
         }
         ("/api/session", "GET" | "HEAD") => {
@@ -498,10 +497,7 @@ async fn route(
         let caller = match authenticate_request(hub, head, is_brief) {
             Ok((m, _)) => Some(m),
             Err((code, msg)) => {
-                return Reply::json(
-                    code,
-                    &serde_json::json!({ "ok": false, "error": msg }),
-                );
+                return Reply::json(code, &serde_json::json!({ "ok": false, "error": msg }));
             }
         };
         if let Some(out) = crate::hooks::on_http(

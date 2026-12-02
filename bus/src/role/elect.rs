@@ -1,13 +1,13 @@
-//! Deterministic role election rules (sections 5.3, 13.1, 13.2, 13.3, and step 7).
+//! Deterministic role election rules (sections 5.3, 13.1, 13.2, 13.3).
 //!
-//! Step 7 implements the first election rule of section 13.3:
+//! Implements the base election rule of section 13.3:
 //! - Policy candidate order (`tier`, then policy declaration order / name)
 //! - Heartbeat and `dead_sec` expiry: a silent holder loses the lease after `dead_sec`,
 //!   and the next eligible candidate is granted `epoch + 1`
 //! - Planned release / handover / owner veto
 //! - Cooldown and flapping guard (`max_changes_per_hour`)
 //!
-//! (Quota runway checks come in step 11).
+//! Quota runway checks live in `role/eligible.rs`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -256,7 +256,7 @@ impl RoleTable {
         false
     }
 
-    /// Checks whether a candidate is eligible under the step 7 rule (heartbeat/reachability,
+    /// Checks whether a candidate is eligible under the base rule (heartbeat/reachability,
     /// not vetoed, cooldown respected, policy order).
     pub fn is_candidate_eligible(
         &self,

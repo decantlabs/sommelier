@@ -487,8 +487,11 @@ fn cmd_token(raw: &[String]) -> Result<(), String> {
                 }
             }
             let tmp = bindings_path.with_extension("json.tmp");
-            std::fs::write(&tmp, serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
+            std::fs::write(
+                &tmp,
+                serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
             std::fs::rename(&tmp, &bindings_path).map_err(|e| e.to_string())?;
         }
         _ => {
@@ -802,7 +805,10 @@ async fn cmd_status(raw: &[String]) -> Result<(), String> {
     match (sub.as_str(), rest) {
         ("set", [agent, words @ ..]) => {
             let pid = match a.get("pid") {
-                Some(v) => Some(v.parse::<u32>().map_err(|_| "--pid must be a positive integer")?),
+                Some(v) => Some(
+                    v.parse::<u32>()
+                        .map_err(|_| "--pid must be a positive integer")?,
+                ),
                 None => None,
             };
             let row = Row {

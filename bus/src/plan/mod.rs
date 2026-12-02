@@ -1,4 +1,4 @@
-//! Pure deterministic scheduler, DECISION projection, pause/resume, and simulator (step 11).
+//! Pure deterministic scheduler, DECISION projection, pause/resume, and simulator.
 //!
 //! Implements section 4.1 (`plan`), admission wiring of sections 7.1 and 7.2, `DECISION` table
 //! projection of section 3, shadow comparison, safe mode of section 9, and `pause`/`resume`.

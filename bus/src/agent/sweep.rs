@@ -1,4 +1,4 @@
-//! Local worktree sweep (section 4.3, step 12a).
+//! Local worktree sweep (section 4.3).
 //!
 //! Section 4.3:
 //! ```text

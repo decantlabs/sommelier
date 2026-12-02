@@ -907,7 +907,7 @@ impl Files {
         let dir = tempfile::tempdir().unwrap();
         let title = b"a title that is not one";
         std::fs::write(dir.path().join("title.exe"), title).unwrap();
-        std::fs::write(dir.path().join("decant.bin"), b"a build").unwrap();
+        std::fs::write(dir.path().join("app.bin"), b"a build").unwrap();
         let sha: String = Sha256::digest(title)
             .iter()
             .map(|b| format!("{b:02x}"))
@@ -938,8 +938,8 @@ impl Files {
             key: Some(MemberKey::from_pkcs8(t.key.pkcs8()).unwrap()),
             profile: self.profile.clone(),
             title: self.title(),
-            build: self.dir.path().join("decant.bin"),
-            repo: "example/decant".into(),
+            build: self.dir.path().join("app.bin"),
+            repo: "example/app".into(),
             gpu: None,
             interval_secs: 1,
         }
@@ -983,7 +983,7 @@ async fn a_round_with_a_working_run_sends_a_signed_report() {
     );
     assert!(o.line().contains("works") && o.line().contains(&id));
     assert_eq!((fake.verified.get(), fake.ran.get()), (1, 1));
-    assert_eq!(fake.seen.borrow()[0], "example/decant");
+    assert_eq!(fake.seen.borrow()[0], "example/app");
     // The build is checked against the commit of the order, and the folder is given back.
     assert_eq!(fake.commits.borrow()[0], B1);
     assert_eq!(fake.released.borrow().len(), 1);

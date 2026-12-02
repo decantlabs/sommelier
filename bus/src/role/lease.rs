@@ -1,4 +1,4 @@
-//! Role lease state, ROLE table representation, and epoch fencing (sections 3, 13.1, 13.3, and step 7).
+//! Role lease state, ROLE table representation, and epoch fencing (sections 3, 13.1, 13.3).
 //!
 //! Defines the `ROLE` table row (`RoleRow`), lease scopes (`full` vs `limited`),
 //! role lease states (`held`, `handing_over`, `vacant`), and command fencing by

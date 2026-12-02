@@ -1,4 +1,4 @@
-//! High availability failure drills (section 13.7, step 12b).
+//! High availability failure drills (section 13.7).
 //!
 //! `sommelier drill <name>` runs in an isolated temporary setup (free port, own data
 //! folder, fixture policy). It never touches the live hub.

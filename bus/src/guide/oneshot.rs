@@ -78,7 +78,7 @@ pub const TABLE: &[OneShot] = &[
     OneShot {
         situation: "queue",
         command: "sommelier next --peek",
-        output: "3 ready for you, top: t51 fix decant-d3d12x views (blocker), or code 6",
+        output: "3 ready for you, top: t51 fix the parser crash (blocker), or code 6",
         note: None,
     },
 ];

@@ -478,7 +478,7 @@ fn archive(gh: Result<CmdOutput, RunError>, tar_code: i32) -> Archive {
     Archive {
         gh,
         tar_code,
-        unpack: vec![("title/decant.exe", "x"), ("readme.txt", "y")],
+        unpack: vec![("title/app.exe", "x"), ("readme.txt", "y")],
         seen: RefCell::new(vec![]),
     }
 }
@@ -491,7 +491,7 @@ fn prepare_build_verifies_then_unpacks_into_a_fresh_folder() {
     let b = prepare_build(Path::new("build.zip"), "o/r", COMMIT, base.path(), &fake).unwrap();
     assert_ne!(a, b, "every run gets a fresh folder");
     assert!(a.starts_with(base.path()));
-    assert!(a.join("title/decant.exe").is_file());
+    assert!(a.join("title/app.exe").is_file());
     // gh first, then tar into the fresh folder.
     let seen = fake.seen.borrow();
     assert_eq!(seen[0].0, "gh");

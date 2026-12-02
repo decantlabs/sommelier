@@ -1,4 +1,4 @@
-//! Lease reaper and offer expiration (section 4.2, step 8).
+//! Lease reaper and offer expiration (section 4.2).
 
 use rusqlite::Connection;
 use serde_json::json;

@@ -1,4 +1,4 @@
-//! SQL schema and table structures for `METRIC` and `BASELINE` (section 3, step 10b).
+//! SQL schema and table structures for `METRIC` and `BASELINE` (section 3).
 //!
 //! Tables owned by `regress`:
 //! - `METRIC`: `(sha, machine_class, scenario, run_id, name)` -> `value, at, msg_id`

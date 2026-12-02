@@ -1,4 +1,4 @@
-//! `sommelier quota` commands (section 5.1, step 5).
+//! `sommelier quota` commands (section 5.1).
 
 use std::collections::BTreeMap;
 use std::fs;

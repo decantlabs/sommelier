@@ -22,7 +22,7 @@ use super::meter::{
 /// Default threshold for the `COORD_BUDGET` alarm (section 5.3, 13.6).
 pub const DEFAULT_COORD_BUDGET_ALARM_PCT: f64 = 70.0;
 
-/// Names of the four quota tables delivered in step 9 (section 3, 10.3).
+/// Names of the four quota tables (sections 3 and 10.3).
 pub const QUOTA_TABLES: [&str; 4] = ["QUOTA_SAMPLE", "METER", "SPEND", "ESTIMATE"];
 
 /// SQL schema for `QUOTA_SAMPLE`, `METER`, `SPEND`, and `ESTIMATE` in `state.db` (section 3).
@@ -171,7 +171,7 @@ pub struct MeterTableRow {
     pub msg_id: u64,
 }
 
-/// Row stored in `SPEND`, including optional file and byte offset keys to prevent double counting (section 10.3 step 9).
+/// Row stored in `SPEND`, including optional file and byte offset keys to prevent double counting (section ).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SpendTableRow {
     pub owner: String,
@@ -280,7 +280,7 @@ impl std::fmt::Display for QuotaReportRefusal {
 /// messages (`FACT` on `quota/<owner>/<pool>/<window>`, `spend/<owner>/<pool>`, `estimate/<kind>/<class>`,
 /// and `ALERT` on `alert/PROBE_BROKEN/...`).
 ///
-/// Section 9 & 10.3 rule:
+/// Section 9 rule:
 /// "Its FACT rows can touch only its own meters and machines."
 /// "A report for another owner's meter is refused."
 pub fn validate_and_build_report_messages(
@@ -620,7 +620,7 @@ fn apply_quota_fact(
     if owner.is_empty() {
         return Ok(());
     }
-    // Ownership check (section 9 & 10.3: "A report for another owner's meter is refused.")
+    // Ownership check (section 9: "A report for another owner's meter is refused.")
     if msg.role != Role::Hub && !msg.from.is_empty() && owner != msg.from {
         return Ok(());
     }

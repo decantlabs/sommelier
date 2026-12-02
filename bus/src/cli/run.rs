@@ -1,4 +1,4 @@
-//! Game run commands (`sommelier run`, section 5.1, step 10a).
+//! Game run commands (`sommelier run`, section 5.1).
 
 use std::collections::HashMap;
 use std::fs;

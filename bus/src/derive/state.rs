@@ -1,10 +1,10 @@
-//! Pure state derivation for workers, participants, and capacity slots (step 1).
+//! Pure state derivation for workers, participants, and capacity slots.
 
 use serde::{Deserialize, Serialize};
 
 use super::capacity::CapacityMode;
 
-/// Derived state of an agent row or slot (section 3 and step 1).
+/// Derived state of an agent row or slot (section 3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DerivedState {

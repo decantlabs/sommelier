@@ -1,11 +1,11 @@
-//! Supervisor commands (`sommelier agent`, `sommelier watch`, steps 7 and 12a).
+//! Supervisor commands (`sommelier agent`, `sommelier watch`).
 //!
-//! Step 7 implements:
+//! Single workers:
 //! - `sommelier agent exec --name N --class C --branch B [--model M] [--task ID] [--out DIR] [--worktree DIR] [--text TEXT] [--min-free-gb N] [--inject-free-gb N] [--heartbeat-sec N] [--timeout-sec N] [--json] -- COMMAND...`
 //! - `sommelier agent status [--data DIR] [--json]`
 //! - `sommelier agent stop [NAME] [--data DIR] [--json]`
 //!
-//! Step 12a implements:
+//! The supervisor loop:
 //! - `sommelier agent run [--config FILE] [--class C[:N]] [--mode auto|own] [--gpu-slots N] [--accepts K1,K2] [--repo DIR] [--worktrees DIR] [--hooks-dir DIR] [--hook FILE] [--runs-dir DIR] [--fork REMOTE] [--role-seat ROLE] [--wait SECS] [--once | --max-iterations N] [--data DIR] [--url URL] [--token T | --token-file F] [--json]`
 
 use std::collections::BTreeMap;
@@ -40,7 +40,9 @@ pub async fn run(cmd: &str, args: &[String]) -> Result<ExitCode, String> {
         "status" => cmd_status(rest),
         "stop" => cmd_stop(rest),
         other => {
-            eprintln!("sommelier: unknown agent subcommand `{other}` (run, exec, watch, status, stop)");
+            eprintln!(
+                "sommelier: unknown agent subcommand `{other}` (run, exec, watch, status, stop)"
+            );
             Ok(exit::code(exit::WRONG_USAGE))
         }
     }

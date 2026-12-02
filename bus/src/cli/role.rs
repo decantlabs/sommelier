@@ -1,4 +1,4 @@
-//! Role lease commands (`sommelier role`, sections 5.1, 8.4, 13.1-13.3, and step 7).
+//! Role lease commands (`sommelier role`, sections 5.1, 8.4, 13.1-13.3).
 //!
 //! Subcommands:
 //! - `sommelier role list [--data DIR] [--json]`

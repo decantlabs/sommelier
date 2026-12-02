@@ -1,4 +1,4 @@
-//! Local outbox when the hub is unreachable (sections 2, 6.4, 8.4, 9, and step 7).
+//! Local outbox when the hub is unreachable (sections 2, 6.4, 8.4, 9).
 //!
 //! When the supervisor or `agent exec` cannot reach the hub, requests are spooled in order
 //! to `<data_dir>/outbox.jsonl` (with monotonic sequence numbers). When connectivity returns,

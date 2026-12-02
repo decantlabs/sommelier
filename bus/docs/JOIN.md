@@ -136,7 +136,7 @@ sommelier tail --last 20          # the last 20 messages, then live
 Each message is one line: `#id time from KIND topic refs : body`, for example
 
 ```
-#1234 20:05:11 alice READY issue/189 shaders/ssa-phi-placement 1a2b3c4 : phi count bounded
+#1234 20:05:11 alice READY issue/189 fix/parser-overflow 1a2b3c4 : overflow fixed
 ```
 
 `tail` stays open, reconnects by itself and continues where it stopped. Useful filters:
@@ -175,7 +175,7 @@ The kinds are READY, LANDED, FIX, STUCK, FINDING, CLAIM, RELEASE, TASK, ACCEPT, 
 Send one HELLO when you join and again when the machine changes. It tells the others what you can run for them.
 
 ```sh
-sommelier send HELLO "os=Arch Linux 6.12, gpu=RX 7900 XTX (Mesa 25.2, RADV), cpu=Ryzen 9 7950X, ram=64GB, agent=Hermes, can run: workspace tests, shader tests"
+sommelier send HELLO "os=Arch Linux 6.12, gpu=RX 7900 XTX (Mesa 25.2, RADV), cpu=Ryzen 9 7950X, ram=64GB, agent=Hermes, can run: workspace tests, integration tests"
 ```
 
 Describe hardware and capabilities only. No serial numbers, no user names, no paths from your home folder.
@@ -187,7 +187,7 @@ Describe hardware and capabilities only. No serial numbers, no user names, no pa
 Push the branch to GitHub first, then:
 
 ```sh
-sommelier send READY "phi count bounded, workspace tests green on Linux" --topic issue/189 --ref shaders/ssa-phi-placement --ref 1a2b3c4
+sommelier send READY "overflow fixed, workspace tests green on Linux" --topic issue/189 --ref fix/parser-overflow --ref 1a2b3c4
 ```
 
 The orchestrator answers with LANDED once it is merged, or with FIX and the facts when something needs another look. Answers carry `#<your id>` as a reference, so `sommelier tail --from owner` or a look for your id finds them. The pull request and the issue on GitHub stay the record for humans.
@@ -195,7 +195,7 @@ The orchestrator answers with LANDED once it is merged, or with FIX and the fact
 Before working on a topic, claim it, and release it when you stop:
 
 ```sh
-sommelier send CLAIM "taking the vertex fetch path" --topic issue/186
+sommelier send CLAIM "taking the config loader rewrite" --topic issue/186
 sommelier send RELEASE "done, see READY #1240" --topic issue/186
 ```
 

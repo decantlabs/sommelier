@@ -1,4 +1,4 @@
-//! Worker execution wrapper (`sommelier agent exec`, sections 4.2, 5.1, 5.4, and step 7).
+//! Worker execution wrapper (`sommelier agent exec`, sections 4.2, 5.1, 5.4).
 //!
 //! Wraps one worker child process:
 //! 1. Runs the disk guard before starting (refuses with exit code 3 when free space is low).

@@ -1,5 +1,5 @@
 //! IDLE alert state machine: one alert per idle slot, not repeated within 10 minutes,
-//! closed when the slot works (step 1, section 4.1 and 5.2).
+//! closed when the slot works (section 4.1 and 5.2).
 
 use std::collections::BTreeMap;
 

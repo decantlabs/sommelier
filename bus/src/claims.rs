@@ -31,12 +31,20 @@ impl Claims {
         if topic.is_empty() {
             return Err("CLAIM needs a topic, for example issue/186".into());
         }
-        let held: Vec<&String> = self.map.iter().filter(|(t, c)| c.holder == from && *t != topic).map(|(t, _)| t).collect();
+        let held: Vec<&String> = self
+            .map
+            .iter()
+            .filter(|(t, c)| c.holder == from && *t != topic)
+            .map(|(t, _)| t)
+            .collect();
         if held.len() >= MAX_PER_MEMBER && !self.map.contains_key(topic) {
             return Err(format!(
                 "CLAIM refused: you already hold {} claims ({}); finish with READY or RELEASE one first",
                 held.len(),
-                held.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(", ")
+                held.iter()
+                    .map(|t| t.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
         }
         match self.map.get(topic) {

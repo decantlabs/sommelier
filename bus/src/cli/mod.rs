@@ -23,12 +23,12 @@ pub mod role;
 pub mod run;
 pub mod standby;
 pub mod standing;
-pub mod witness;
 pub mod state;
 pub mod submit;
 pub mod task;
 pub mod test;
 pub mod verify;
+pub mod witness;
 pub mod work;
 
 fn unimplemented(cmd: &str) -> Result<ExitCode, String> {

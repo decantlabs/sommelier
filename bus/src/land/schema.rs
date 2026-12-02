@@ -1,4 +1,4 @@
-//! SQLite schema, row types, and query/upsert helpers for `LANDING`, `BATCH`, `BRANCH`, and `RUN` (section 3, step 10a).
+//! SQLite schema, row types, and query/upsert helpers for `LANDING`, `BATCH`, `BRANCH`, and `RUN` (section 3).
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};

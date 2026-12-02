@@ -1,4 +1,4 @@
-//! Checkpoint watcher and forwarder (section 7.3, step 12a).
+//! Checkpoint watcher and forwarder (section 7.3).
 //!
 //! Section 7.3:
 //! - Every task of a checkpointable kind writes `.sommelier/checkpoint.md` in its worktree

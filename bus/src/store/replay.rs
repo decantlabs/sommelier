@@ -1,4 +1,4 @@
-//! Deterministic table hashing, `state.db` snapshots, and `replay [--verify]` (step 4).
+//! Deterministic table hashing, `state.db` snapshots, and `replay [--verify]`.
 
 use std::collections::BTreeMap;
 use std::fs::File;

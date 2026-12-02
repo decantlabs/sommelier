@@ -1,4 +1,4 @@
-//! `sommelier task` backlog commands (section 5.1, step 8).
+//! `sommelier task` backlog commands (section 5.1).
 
 use std::collections::HashMap;
 use std::fs;

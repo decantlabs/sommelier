@@ -1,4 +1,4 @@
-//! Free disk space guard (sections 4.4, 5.3, 8.5, 9, and step 7).
+//! Free disk space guard (sections 4.4, 5.3, 8.5, 9).
 //!
 //! Checks available disk space before starting a worker, worktree, run or batch.
 //! When free space is below `min_free_gb`, runs an optional cleanup hook and refuses

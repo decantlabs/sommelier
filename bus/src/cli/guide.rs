@@ -1,4 +1,4 @@
-//! `sommelier guide` command (step 6).
+//! `sommelier guide` command.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

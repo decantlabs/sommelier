@@ -1,4 +1,4 @@
-//! Deterministic regression rule 4.5, median and MAD statistics, and task/alert generation (step 10b).
+//! Deterministic regression rule 4.5, median and MAD statistics, and task/alert generation.
 //!
 //! Section 4.5 algorithm:
 //! ```text

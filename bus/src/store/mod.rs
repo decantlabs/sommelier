@@ -1,4 +1,4 @@
-//! SQLite projection store (`state.db`, step 4).
+//! SQLite projection store (`state.db`).
 //!
 //! Principles (section 1, 3, 9, 10.2, 10.3):
 //! - `bus.jsonl` is the truth; `state.db` beside `bus.jsonl` holds projections that replay rebuilds.

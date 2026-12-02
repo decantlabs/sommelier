@@ -1,4 +1,4 @@
-//! Store state commands (`snapshot`, `replay`, step 4, section 5.1 and 8.4).
+//! Store state commands (`snapshot`, `replay`, section 5.1 and 8.4).
 
 use std::path::PathBuf;
 use std::process::ExitCode;

@@ -951,11 +951,12 @@ mod tests {
         assert_eq!(store.versions_after(None).unwrap(), [7, 9, 10]);
         assert_eq!(fs::read_to_string(store.archive(9)).unwrap(), next);
 
-        for path in [
-            "https://example.invalid/policy.toml",
-            r"\\server\share",
-            r"\\?\UNC\server\share",
-        ] {
+        let mut remote = vec!["https://example.invalid/policy.toml", r"\\server\share"];
+        // A verbatim UNC path is only a network path on Windows; elsewhere it is a file name.
+        if cfg!(windows) {
+            remote.push(r"\\?\UNC\server\share");
+        }
+        for path in remote {
             let result = Store::publish(Path::new(path), &owner, Change::Rollback(7));
             assert!(
                 result

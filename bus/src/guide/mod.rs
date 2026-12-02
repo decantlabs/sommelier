@@ -1,4 +1,4 @@
-//! Agent contract, role guides, loop recipes, and takeover pages (step 6).
+//! Agent contract, role guides, loop recipes, and takeover pages.
 
 pub mod doctor;
 pub mod handover;

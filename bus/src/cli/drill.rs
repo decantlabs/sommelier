@@ -1,4 +1,4 @@
-//! High availability failure drill command (`sommelier drill`, section 13.7, step 12b).
+//! High availability failure drill command (`sommelier drill`, section 13.7).
 
 use std::path::PathBuf;
 use std::process::ExitCode;

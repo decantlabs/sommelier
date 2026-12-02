@@ -1,8 +1,8 @@
-//! Exit output and checkpoint capture (sections 4.2, 5.4, 7.3, and step 7).
+//! Exit output and checkpoint capture (sections 4.2, 5.4, 7.3).
 //!
 //! Captures the worker's last message (`last.txt`), error output (`err.txt`),
 //! event stream (`events.jsonl`), and the latest checkpoint (`.sommelier/checkpoint.md`).
-//! Never captures raw vendor logs (finding F6: vendor logs never leave the machine).
+//! Never captures raw vendor logs (vendor logs never leave the machine).
 
 use std::fs;
 use std::path::{Path, PathBuf};

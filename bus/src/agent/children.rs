@@ -1,4 +1,4 @@
-//! Child process tracking, cross-platform liveness via `sysinfo`, and heartbeats (step 7).
+//! Child process tracking, cross-platform liveness via `sysinfo`, and heartbeats.
 //!
 //! Tracks running supervised workers on the local machine in `<data_dir>/agent/children/<name>.json`.
 //! Uses `sysinfo` on both Windows and Linux to verify process liveness (`pid_alive`) and terminate

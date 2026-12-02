@@ -1,4 +1,4 @@
-//! Launcher hook execution, worktree setup, and prompt assembly (sections 5.4, 8.1, 8.2, 13.3, 13.4, step 12a).
+//! Launcher hook execution, worktree setup, and prompt assembly (sections 5.4, 8.1, 8.2, 13.3, 13.4).
 //!
 //! Section 5.4 launcher hook contract:
 //! The supervisor starts one worker by running the hook of its class: `hook-<vendor>.sh`.
@@ -121,7 +121,7 @@ pub fn assemble_worker_prompt(
     out
 }
 
-/// Assembles the prompt for starting a role seat (section 10.3 step 12a & 13.3 & 13.4):
+/// Assembles the prompt for starting a role seat (section 13.3 & 13.4):
 /// `guide for the role + takeover page (13.4)`.
 pub fn assemble_role_seat_prompt(
     role_name: &str,

@@ -119,7 +119,10 @@ impl Roster {
             {
                 e.pid = Some(pid);
                 e.supervised = true;
-            } else if let Some(v) = r.strip_prefix("host:").or_else(|| r.strip_prefix("machine:")) {
+            } else if let Some(v) = r
+                .strip_prefix("host:")
+                .or_else(|| r.strip_prefix("machine:"))
+            {
                 e.machine = v.into();
             } else if let Some(v) = r.strip_prefix("every:")
                 && let Ok(n) = v.trim_end_matches('s').parse::<u32>()
@@ -279,7 +282,12 @@ mod tests {
             "v0",
             "opus-queue-async",
             "working",
-            &["state:running", "liveness:process", "pid:4812", "host:dev-box"],
+            &[
+                "state:running",
+                "liveness:process",
+                "pid:4812",
+                "host:dev-box",
+            ],
             t0,
         ));
         r.apply(&status(

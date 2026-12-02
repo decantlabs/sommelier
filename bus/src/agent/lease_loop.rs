@@ -1,4 +1,4 @@
-//! Supervisor lease loop (`sommelier agent run`, sections 4.2, 5.4, 7.3, 9, 10.3 step 12a, 13.3, 13.4).
+//! Supervisor lease loop (`sommelier agent run`, sections 4.2, 5.4, 7.3, 9, 13.3, 13.4).
 //!
 //! Responsibilities of `sommelier agent run`:
 //! 1. Reads `.pause` and `.gentle` in `runs_dir` (e.g. `$SOMMELIER_RUNS/.pause` and `.gentle`):
@@ -55,7 +55,7 @@ use crate::task::{
 };
 use crate::time::{now_ms, rfc3339};
 
-/// State of `$SOMMELIER_RUNS/.pause` and `.gentle` markers (section 9 and 10.3 step 12a).
+/// State of `$SOMMELIER_RUNS/.pause` and `.gentle` markers (section 9).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PauseGentleState {
     pub paused: bool,
@@ -132,7 +132,7 @@ pub struct SupervisorConfig {
     #[serde(default)]
     pub max_iterations: Option<usize>,
     /// Optional role seat to start through the launcher hook (`coordinator`, `brain`, `lead`),
-    /// assembling `guide + takeover page` as its prompt (section 10.3 step 12a & 13.3).
+    /// assembling `guide + takeover page` as its prompt (section 13.3).
     #[serde(default)]
     pub role_seat: Option<String>,
     /// Minimum free disk space in GiB for the disk guard.
@@ -366,7 +366,7 @@ pub struct SupervisorSummary {
 }
 
 /// Starts a role seat through the launcher hook with `guide + takeover page` as its prompt
-/// (sections 10.3 step 12a, 13.3, 13.4).
+/// (sections 13.3, 13.4).
 pub async fn start_role_seat(
     cfg: &SupervisorConfig,
     role_name: &str,

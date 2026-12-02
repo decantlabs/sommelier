@@ -90,11 +90,11 @@ fn the_example_file_loads() {
             );
         }
     }
-    // The example is generic: it names no project, so it holds no project name either.
+    // The example is generic: it names no real crate of any project.
     let text = std::fs::read_to_string(example_path())
         .unwrap()
         .to_lowercase();
-    assert!(!text.contains("decant"));
+    assert!(!text.contains("d3d12"));
 }
 
 #[test]

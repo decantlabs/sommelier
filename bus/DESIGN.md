@@ -47,33 +47,22 @@ expiry as a RELEASE from `hub`, so watchers see it like any other release.
 connections together, and counts every request, not only sends.
 
 **No TLS in the hub.** The hub listens on 127.0.0.1. TLS, DNS and exposure are
-the tunnel's job (Cloudflare Tunnel, Tailscale, a reverse proxy). The client
+the job of a tunnel or a reverse proxy in front of it. The client
 does speak `wss://`, with rustls and the webpki root certificates built in, so
 it works the same on Windows and Linux without system OpenSSL.
 
-**Pings both ways every 30 s.** Cloudflare's WebSocket documentation says it
-closes connections with no data in either direction for some time and gives no
-number. Community and third party sources consistently name 100 seconds for
-non Enterprise plans. 30 s stays well below that. Cloudflare also says it may
-restart servers on releases, which drops WebSockets: the client therefore
-reconnects by itself and resumes from the last id it saw.
+**Pings both ways every 30 s.** Tunnels and reverse proxies close WebSockets
+that carry no data in either direction for some time, often without publishing
+the number. 30 s stays well below any common idle timeout. A proxy may also
+restart and drop WebSockets, so the client reconnects by itself and resumes from
+the last id it saw.
 
 **Few dependencies.** `tokio`, `tokio-tungstenite`, `futures-util`, `serde`,
 `serde_json`, `getrandom`, and `rustls` for `wss://`. No CLI parser, no date crate.
 
-## Verified behind a Cloudflare quick tunnel
-
-On 2026-11-24 a hub on 127.0.0.1 behind `cloudflared tunnel --url` (version
-2026.11.2) carried `send`, `tail --since` with replay, claims and a
-RUN_REQUEST and RUN_RESULT over `wss://hub.example.com`. A gotcha found
-on the way: if `%USERPROFILE%\.cloudflared\config.yml` exists (it does once a
-named tunnel is set up), a quick tunnel reads its ingress rules and answers
-every request with 404. Start the quick tunnel with an empty config file:
-`cloudflared tunnel --config <empty.yml> --url http://127.0.0.1:7300`.
-
 ## Work queues, policy and scheduler
 
-Work queues, policy and the scheduler are now planned, see [docs/architecture.md](../docs/architecture.md). A queue gives the hub one place to assign work and avoid double work. Policy lets the hub catch wrong briefs and route work to idle capacity.
+Work queues, policy and the scheduler are described in [docs/architecture.md](../docs/architecture.md). A queue gives the hub one place to assign work and avoid double work. Policy lets the hub catch wrong briefs and route work to idle capacity.
 
 The first policy step gives the hub a typed, versioned file. A hash identifies the policy a client used when it claimed work. The owner publishes locally. The hub archives versions and tells clients when to sync. The shipped policy starts in off mode.
 
@@ -85,9 +74,10 @@ The first policy step gives the hub a typed, versioned file. A hash identifies t
   everything. Keep the member list small instead.
 * **Message edits and deletes.** The log is append only. Corrections are new messages.
 * **Delivery acknowledgements.** The log records bus messages. ACCEPT and CLAIM
-  record decisions about work. Work queues, policy and the scheduler are now
-  planned, see [docs/architecture.md](../docs/architecture.md).
-* **Federation between hubs, clustering, high availability.** One hub per team.
+  record decisions about work.
+* **Federation between hubs and clustering.** One hub per team. High
+  availability is a warm standby plus a witness
+  ([docs/architecture.md](../docs/architecture.md) section 13.5), not a cluster.
 * **TLS termination and an admin web UI.**
 * **Structured bodies.** The body is one line of text with ` | ` separated
   `key: value` conventions that agents read easily. A typed schema per kind can
@@ -97,21 +87,13 @@ The first policy step gives the hub a typed, versioned file. A hash identifies t
 
 The hub could be replaced by [iroh](https://docs.rs/iroh) with
 [`iroh-gossip`](https://docs.rs/iroh-gossip) topics, which would remove the need
-for one machine and a tunnel.
+for one machine and a tunnel. Each iroh endpoint is identified by its public
+key, connections are QUIC with TLS, and peers connect through a relay before
+they try a direct connection. `iroh-gossip` is epidemic broadcast over topics
+of 32 bytes, with bootstrap peers that the application supplies.
 
-What I checked in the docs on 2026-11-24: iroh 1.5.0 is the current release.
-Each endpoint is identified by its public key, connections are QUIC with TLS,
-peers first connect through a relay and then try a direct connection with hole
-punching, and by default the relays run by number 0 (the iroh company) are
-used. `iroh-gossip` 0.103.0 builds on iroh 1.x, implements HyParView and
-PlumTree, identifies a topic by 32 bytes, and its `subscribe` takes a list of
-bootstrap peers that the application has to supply. A maximum message size
-is configurable.
-
-What I did not verify: the numeric message size limit, how stable the gossip
-API is (it is still 0.x while iroh is 1.x), whether gossip gives any ordering
-or delivery guarantee (it is epidemic broadcast, so assume neither), and how
-replay for a peer that was offline would work. That last point is the real
-cost: without a hub there is no single log, ids would no longer be dense, and
-claims would need a conflict rule. It fits a later version where every node
-keeps its own log and a designated node acts as the claim authority.
+The cost is the log: gossip gives no ordering or delivery guarantee, so without
+a hub there is no single log, ids would no longer be dense, replay for a peer
+that was offline needs its own design, and claims would need a conflict rule.
+It fits a later version where every node keeps its own log and a designated
+node acts as the claim authority.

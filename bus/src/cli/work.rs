@@ -1,4 +1,4 @@
-//! Worker cycle commands (`next`, `work`, `checkpoint`, `done`, `stuck`, `decline`, `ask`, `offers`, section 5.1, 8.4, step 8).
+//! Worker cycle commands (`next`, `work`, `checkpoint`, `done`, `stuck`, `decline`, `ask`, `offers`, section 5.1, 8.4).
 
 use std::collections::HashMap;
 use std::fs;

@@ -1,4 +1,4 @@
-//! Dirty worktree rescue refs (section 7.3, step 12a).
+//! Dirty worktree rescue refs (section 7.3).
 //!
 //! When a worker dies (or during worktree sweep when a worktree is dirty with no live child),
 //! the supervisor captures uncommitted work into a snapshot ref without touching the branch:

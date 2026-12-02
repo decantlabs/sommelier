@@ -1,4 +1,4 @@
-//! Landing queue, batches, branch sweep, and game runs (sections 3, 4.3, 5.2, step 10a).
+//! Landing queue, batches, branch sweep, and game runs (sections 3, 4.3, 5.2).
 
 pub mod lock;
 pub mod schema;
@@ -369,7 +369,7 @@ fn query_open_alert_keys(conn: &Connection, code: &str) -> Result<BTreeSet<Strin
     Ok(out)
 }
 
-/// Handles `land.*` and `run.*` module ops (section 5.1, 5.2, step 10a).
+/// Handles `land.*` and `run.*` module ops (section 5.1, 5.2).
 pub fn on_op(
     ctx: &mut OpContext<'_>,
     op: &str,

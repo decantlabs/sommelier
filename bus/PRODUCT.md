@@ -28,7 +28,7 @@ A unified, single-port operational cockpit served directly from the Rust `sommel
 - **Self-hosted build & zero external CDNs:** All fonts (`Geist Variable`, `Geist Mono Variable`), provider marks (`Claude`, `OpenAI` labeled `Codex`, `Gemini`), and assets are bundled locally under `bus/ui/`.
 - **Strict Content Security Policy (`bus/src/web.rs`):** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' wss://<host> ws://<host>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. Inline `<script>` or `<style>` tags are forbidden.
 - **Role-aware capabilities:** Access role (`Orchestrator`, `Member`, `Observer`, `Public`), operational seat, and trust tier (`Tier 0`–`Tier 3`) remain visibly separated.
-- **Design system contract:** Defined in `AGENTS.md` and `web/src/design/tokens.css` (plum canvas `#14121B`, pale lilac accent `#CDB4FF`, amber warnings/blockers `#F1C46E`, green active/healthy `#79D8A5`, danger `#F08C9D`).
+- **Design system contract:** Defined in the root `AGENTS.md` and `web/src/design/tokens.css` (plum canvas `#14121B`, pale lilac accent `#CDB4FF`, amber warnings/blockers `#F1C46E`, green active/healthy `#79D8A5`, danger `#F08C9D`).
 
 ## Brand Commitments
 

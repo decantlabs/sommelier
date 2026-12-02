@@ -1,4 +1,4 @@
-//! Landing commands (`sommelier land`, `sommelier scan`, section 5.1, step 10a).
+//! Landing commands (`sommelier land`, `sommelier scan`, section 5.1).
 
 use std::collections::HashMap;
 use std::fs;

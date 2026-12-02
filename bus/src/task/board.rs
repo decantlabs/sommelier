@@ -1,4 +1,4 @@
-//! `BOARD.tsv` parser and importer for `sommelier task import-board` (section 5.1, step 8).
+//! `BOARD.tsv` parser and importer for `sommelier task import-board` (section 5.1).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

@@ -248,7 +248,10 @@ struct SessionEntry {
 }
 
 fn session_key(sid: &str) -> String {
-    hmac_sha256(b"sommelier-session-key", sid.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    hmac_sha256(b"sommelier-session-key", sid.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn session_pad(sid: &str, n: usize) -> Vec<u8> {
@@ -263,7 +266,10 @@ fn session_pad(sid: &str, n: usize) -> Vec<u8> {
 }
 
 fn session_xor(sid: &str, data: &[u8]) -> Vec<u8> {
-    data.iter().zip(session_pad(sid, data.len())).map(|(a, b)| a ^ b).collect()
+    data.iter()
+        .zip(session_pad(sid, data.len()))
+        .map(|(a, b)| a ^ b)
+        .collect()
 }
 
 fn load_sessions(path: &std::path::Path) -> HashMap<String, SessionEntry> {
@@ -282,7 +288,13 @@ fn load_sessions(path: &std::path::Path) -> HashMap<String, SessionEntry> {
                 .step_by(2)
                 .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
                 .collect();
-            (e > now).then_some((k, SessionEntry { enc: enc?, expires_ms: e }))
+            (e > now).then_some((
+                k,
+                SessionEntry {
+                    enc: enc?,
+                    expires_ms: e,
+                },
+            ))
         })
         .collect()
 }
@@ -297,7 +309,11 @@ fn save_sessions(path: &std::path::Path, sessions: &HashMap<String, SessionEntry
         .collect();
     let tmp = path.with_extension("json.tmp");
     let ok = (|| -> io::Result<()> {
-        let mut f = OpenOptions::new().write(true).create(true).truncate(true).open(&tmp)?;
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&tmp)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -983,7 +999,10 @@ impl Hub {
         }
     }
 
-    pub(crate) fn lookup_session(&self, sid: &str) -> Result<(Member, String), (StatusCode, String)> {
+    pub(crate) fn lookup_session(
+        &self,
+        sid: &str,
+    ) -> Result<(Member, String), (StatusCode, String)> {
         let now = now_ms();
         let key = session_key(sid);
         let token = {
@@ -1284,7 +1303,12 @@ impl Hub {
     /// dashboard (session cookie), loopback without a tunnel header, and the owner/orchestrator/hub
     /// roles are exempt. `bindings.json` is read fresh on every check, so an owner moves or clears a
     /// binding by editing that file; no restart. A new token for the same name (rotation) binds afresh.
-    fn bind_check(&self, m: &Member, tok: &str, ip: std::net::IpAddr) -> Result<(), (StatusCode, String)> {
+    fn bind_check(
+        &self,
+        m: &Member,
+        tok: &str,
+        ip: std::net::IpAddr,
+    ) -> Result<(), (StatusCode, String)> {
         static BIND_LOCK: Mutex<()> = Mutex::new(());
         if !self.cfg.bind_tokens || m.role != Role::Member || ip.to_canonical().is_loopback() {
             return Ok(());
@@ -1316,9 +1340,13 @@ impl Hub {
                 ))
             }
             _ => {
-                all.insert(m.name.clone(), json!({"block": block, "token": fp, "since": rfc3339(now_ms())}));
+                all.insert(
+                    m.name.clone(),
+                    json!({"block": block, "token": fp, "since": rfc3339(now_ms())}),
+                );
                 let tmp = path.with_extension("json.tmp");
-                if std::fs::write(&tmp, serde_json::to_vec_pretty(&all).unwrap_or_default()).is_ok() {
+                if std::fs::write(&tmp, serde_json::to_vec_pretty(&all).unwrap_or_default()).is_ok()
+                {
                     let _ = std::fs::rename(&tmp, &path);
                 }
                 Ok(())
@@ -2165,7 +2193,10 @@ mod tests {
         let err = hub.bind_check(&member, &tok, ip_b).unwrap_err();
         assert_eq!(err.0, StatusCode::FORBIDDEN);
         // loopback is never checked
-        assert!(hub.bind_check(&member, &tok, "127.0.0.1".parse().unwrap()).is_ok());
+        assert!(
+            hub.bind_check(&member, &tok, "127.0.0.1".parse().unwrap())
+                .is_ok()
+        );
     }
 
     #[test]
