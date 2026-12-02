@@ -7,10 +7,6 @@ use rusqlite::Connection;
 
 use super::schema::{TaskRow, query_tasks};
 
-fn prefix_overlaps(a: &str, b: &str) -> bool {
-    a.starts_with(b) || b.starts_with(a)
-}
-
 fn name_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '/' | '.' | '_' | '-' | '+' | '@' | '%' | '=' | '#')
 }
@@ -252,20 +248,68 @@ pub fn split_csv(list: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Returns true if any glob in `a` prefix-overlaps any glob in `b` (section 4.1).
+/// A free-text placeholder a submitter used where a real scope was expected. None of these lock
+/// anything: two tasks both scoped "see brief" must not be treated as conflicting just because the
+/// strings are equal.
+fn placeholder_scope(s: &str) -> bool {
+    matches!(
+        s.trim().trim_end_matches('.').to_ascii_lowercase().as_str(),
+        "" | "see brief" | "see the brief" | "-" | "n/a" | "na" | "none" | "tbd" | "todo" | "?" | "unscoped"
+    )
+}
+
+/// `shorter` covers `longer` only at a path boundary (`/`, `:` or a space follows), or anywhere when
+/// `shorter` ends in `*`. This keeps unrelated siblings that merely share a prefix (for example
+/// `pkg-a` and `pkg-a-extra`) from overlapping, while `pkg-a/src` still overlaps `pkg-a`.
+fn scope_covers(shorter: &str, star: bool, longer: &str) -> bool {
+    longer.starts_with(shorter)
+        && (star
+            || longer.len() == shorter.len()
+            || shorter.ends_with(['/', ':', ' '])
+            || matches!(longer.as_bytes()[shorter.len()], b'/' | b':' | b' '))
+}
+
+/// Returns true if any glob in `a` overlaps any glob in `b` (section 4.1). Placeholder scopes never
+/// overlap anything, including themselves; a real scope overlaps another at a path boundary, or
+/// anywhere once a `*` wildcard is involved.
 pub fn scopes_overlap(a: &str, b: &str) -> bool {
+    if placeholder_scope(a) || placeholder_scope(b) {
+        return false;
+    }
     let ga = split_csv(a);
     let gb = split_csv(b);
-    for pa in &ga {
-        let pa_norm = pa.trim_end_matches('*');
-        for pb in &gb {
-            let pb_norm = pb.trim_end_matches('*');
-            if prefix_overlaps(pa_norm, pb_norm) {
+    for pa in ga.iter().filter(|p| !placeholder_scope(p)) {
+        let (pa_norm, sa) = (pa.trim_end_matches('*'), pa.ends_with('*'));
+        for pb in gb.iter().filter(|p| !placeholder_scope(p)) {
+            let (pb_norm, sb) = (pb.trim_end_matches('*'), pb.ends_with('*'));
+            if scope_covers(pb_norm, sb, pa_norm) || scope_covers(pa_norm, sa, pb_norm) {
                 return true;
             }
         }
     }
     false
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::scopes_overlap;
+
+    #[test]
+    fn placeholders_lock_nothing() {
+        assert!(!scopes_overlap("see brief", "see brief"));
+        assert!(!scopes_overlap("unscoped", "crates/pkg-a"));
+        assert!(!scopes_overlap("see brief, -", "see brief"));
+    }
+
+    #[test]
+    fn prefixes_match_only_at_a_boundary() {
+        assert!(!scopes_overlap("pkg-a", "pkg-a-extra"));
+        assert!(scopes_overlap("pkg-a", "pkg-a/src/lib.rs"));
+        assert!(scopes_overlap("crates/pkg-a/", "crates/pkg-a/src"));
+        assert!(scopes_overlap("pkg-a*", "pkg-a-extra"));
+        assert!(scopes_overlap("pkg-b live", "pkg-b live"));
+        assert!(scopes_overlap("a, pkg-b", "pkg-b:renderer"));
+    }
 }
 
 /// Checks whether a task has all required fields to enter `ready` (section 3, 4.1).
