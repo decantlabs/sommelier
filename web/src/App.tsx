@@ -233,14 +233,14 @@ export function App() {
               onClick={() => setMenu(menu === "project" ? null : "project")}
               aria-expanded={menu === "project"}
             >
-              decantlabs / sommelier <CaretDown size={13} />
+              v0lumehi / sommelier <CaretDown size={13} />
             </button>
             {menu === "project" && (
               <div className="menu project-menu">
                 <span className="menu-label">
                   {source === "live" ? `Live hub #${snapshot.hubId}` : "Demo workspace"}
                 </span>
-                <a href="https://github.com/decantlabs/sommelier" target="_blank" rel="noreferrer">
+                <a href="https://github.com/v0lumehi/sommelier" target="_blank" rel="noreferrer">
                   Open source repository <ArrowSquareOut size={15} />
                 </a>
               </div>

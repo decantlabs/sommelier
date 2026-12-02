@@ -80,7 +80,7 @@ function LocalAgentSetup() {
               ? "Command copied."
               : ""}
         </p>
-        <a href="https://github.com/decantlabs/sommelier/blob/main/bus/docs/JOIN.md" target="_blank" rel="noreferrer">
+        <a href="https://github.com/v0lumehi/sommelier/blob/main/bus/docs/JOIN.md" target="_blank" rel="noreferrer">
           Setup guide <ArrowSquareOut size={15} />
         </a>
       </dialog>

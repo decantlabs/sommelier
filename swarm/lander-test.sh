@@ -245,7 +245,7 @@ assert_file_has "$RUNS/landing.failed" "^origin/lic1$" "t6: licence marker puts 
 assert_file_has "$FIND" "clean-room" "t6: licence marker reports clean-room"
 assert_eq "$(cat "$VERIFY_COUNT_FILE")" "0" "t6: licence marker fails before verify"
 
-# --- Test 7: post-land.sh hook is called when present ---
+# --- Test 7: the post-land hook (LANDER_POST_LAND_HOOK) is called when set ---
 setup_env t7
 _hook="$TMP/t7/post-land.sh"
 _marker="$TMP/t7/post-land.called"

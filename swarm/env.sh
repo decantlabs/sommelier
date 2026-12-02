@@ -8,14 +8,15 @@
 # text to Windows programs.
 #
 #   SOMMELIER_REPOS     the folder that holds the clone and all worktrees        parent of this checkout
-#   SOMMELIER_CLONE     the main clone of the project, worktrees are made from it   $SOMMELIER_REPOS/decant
+#   SOMMELIER_CLONE     the main clone of the project, worktrees are made from it   $SOMMELIER_REPOS/project
 #   SOMMELIER_INTEGRATE a clean checkout used only by integrate.sh               $SOMMELIER_REPOS/sommelier-integrate
 #   SOMMELIER_RUNS      run results, the title lock, the queue, agent markers    $SOMMELIER_REPOS/sommelier-runs
 #   SOMMELIER_STATE     the landing lock and landing logs                        $SOMMELIER_RUNS/swarm
 #   SOMMELIER_TITLE_EXE the executable of the title that run-title.sh starts     no default, run-title.sh needs it
 #   SOMMELIER_TITLE_ARGS, SOMMELIER_TITLE_DIR, SOMMELIER_TITLE_PROCESS, SOMMELIER_TITLE_LOG
 #                    optional details of the title, see run-title.sh
-#   SOMMELIER_GPU_CRATES  space separated crates whose tests need the GPU (the lander runs them under the run lock)
+#   SOMMELIER_GPU_CRATES  space separated crates whose tests need exclusive hardware (the lander runs them under the run lock)   none
+#   SOMMELIER_REPO_CHECK  optional command the lander and integrate.sh run first, e.g. a licence header check   none
 #   SOMMELIER_TITLE_BUILD  optional shell command that builds the title in a worktree before a landing run
 #   SOMMELIER_TITLE_RUN_ARGS  optional VAR=value words handed to run-title.sh by the lander
 #   SOMMELIER_PRIORART  optional list of folders with related projects to read first      none
@@ -41,7 +42,7 @@ _sw_m() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else prin
 _sw_top=$(_sw_m "$(cd "$_sw_here/.." && pwd)")
 
 SOMMELIER_REPOS=$(_sw_m "${SOMMELIER_REPOS:-$(dirname "$_sw_top")}")
-: "${SOMMELIER_CLONE:=$SOMMELIER_REPOS/decant}"
+: "${SOMMELIER_CLONE:=$SOMMELIER_REPOS/project}"
 : "${SOMMELIER_INTEGRATE:=$SOMMELIER_REPOS/sommelier-integrate}"
 : "${SOMMELIER_RUNS:=$SOMMELIER_REPOS/sommelier-runs}"
 : "${SOMMELIER_STATE:=$SOMMELIER_RUNS/swarm}"
@@ -52,7 +53,7 @@ SOMMELIER_REPOS=$(_sw_m "${SOMMELIER_REPOS:-$(dirname "$_sw_top")}")
 : "${SOMMELIER_URL:=}"
 : "${SOMMELIER_DATA:=${LOCALAPPDATA:-${XDG_DATA_HOME:-$HOME/.local/share}}/sommelier}"
 : "${SOMMELIER_ORCH_TOKEN:=$SOMMELIER_DATA/orchestrator.token}"
-: "${SOMMELIER_HUB_HOST:=0}" "${SOMMELIER_LOCAL:=http://127.0.0.1:7300}" "${SOMMELIER_UI:=$_sw_top/bus/ui}" "${SOMMELIER_TUNNEL:=}"
+: "${SOMMELIER_HUB_HOST:=0}" "${SOMMELIER_LOCAL:=http://127.0.0.1:7300}" "${SOMMELIER_UI:=$_sw_top/bus/ui}" "${SOMMELIER_TUNNEL_CMD:=}"
 if [ -z "${SOMMELIER_BIN:-}" ]; then
   if [ -x "$SOMMELIER_DATA/bin/sommelier.exe" ]; then SOMMELIER_BIN=$SOMMELIER_DATA/bin/sommelier.exe; else SOMMELIER_BIN=sommelier; fi
 fi
@@ -60,7 +61,7 @@ fi
 export SOMMELIER_ROSTER SOMMELIER_QUOTAS SOMMELIER_BIN
 export SOMMELIER_REPOS SOMMELIER_CLONE SOMMELIER_INTEGRATE SOMMELIER_RUNS SOMMELIER_STATE
 export SOMMELIER_TITLE_EXE SOMMELIER_TITLE_ARGS SOMMELIER_TITLE_DIR SOMMELIER_TITLE_PROCESS SOMMELIER_TITLE_LOG SOMMELIER_TITLE_BUILD SOMMELIER_TITLE_RUN_ARGS
-export SOMMELIER_UPSTREAM SOMMELIER_FORK SOMMELIER_ORCH SOMMELIER_URL SOMMELIER_DATA SOMMELIER_HUB_HOST SOMMELIER_LOCAL SOMMELIER_UI SOMMELIER_TUNNEL
+export SOMMELIER_UPSTREAM SOMMELIER_FORK SOMMELIER_ORCH SOMMELIER_URL SOMMELIER_DATA SOMMELIER_HUB_HOST SOMMELIER_LOCAL SOMMELIER_UI SOMMELIER_TUNNEL_CMD
 
 # sommelier_need NAME "what it is": stops the script with a message when a setting has no value.
 sommelier_need() {

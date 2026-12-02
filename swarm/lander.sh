@@ -31,7 +31,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lander-lib.sh"
 
 if [ "${LANDER_DRY:-0}" = 1 ]; then
-  src=crates/decant-xmem/src/lib.rs
+  src=crates/example/src/lib.rs
   printf 'Docs and workflows: '; LANDER_GAME_RUN=1 game_run_decision "$(printf '%s\n' .github/workflows/example.yml docs/example.md)"
   printf 'Clean run: '; LANDER_GAME_RUN=1 game_run_decision "$src" result 3<<'LOG' 4</dev/null
 Title running

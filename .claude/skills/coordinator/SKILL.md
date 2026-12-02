@@ -1,11 +1,11 @@
 ---
 name: coordinator
-description: Coordinate the Decant swarm, schedule quota-aware work, verify and land branches safely, run GPU-safe game tests, keep live UI status and 45s heartbeats fresh, and upgrade the sommelier hub.
+description: Coordinate a sommelier swarm, schedule quota-aware work, verify and land branches safely, run test runs of the target without colliding with the lander, keep live UI status and 45s heartbeats fresh, and upgrade the sommelier hub.
 ---
 
 # Coordinator Playbook Skill
 
-Use this skill when acting as the Decant swarm coordinator. Follow [swarm/COORDINATOR.md](../../../swarm/COORDINATOR.md) and [bus/docs/AGENTS.md](../../../bus/docs/AGENTS.md) alongside these operational rules.
+Use this skill when acting as the coordinator of a sommelier swarm. Follow [swarm/COORDINATOR.md](../../../swarm/COORDINATOR.md) and [bus/docs/AGENTS.md](../../../bus/docs/AGENTS.md) alongside these operational rules.
 
 ## 1. Live UI & Heartbeat Hygiene
 
@@ -20,7 +20,7 @@ Use this skill when acting as the Decant swarm coordinator. Follow [swarm/COORDI
 
 - Before assigning or designing fixes, check the prior art folders listed in `$SOMMELIER_PRIORART` first and update them with `git pull --ff-only`.
 - Reading prior art is permitted, and every ported pattern or algorithm must document its provenance (source repo, file, and commit/symbol) in commit messages or code comments.
-- `decant-repo-check` still enforces licence header guards in Rust crates. Never copy code under a licence that does not fit the project into the repository.
+- When the project sets `SOMMELIER_REPO_CHECK` (for example a licence header check), the lander runs it first. Never copy code under a licence that does not fit the project into the repository.
 
 ## 3. Quota-Aware Scheduling
 
@@ -43,14 +43,14 @@ Before approving or queuing any `READY` branch:
 3. Scan the diff for PII (tokens, `tokens.json`, emails, real names, local user folder paths) and GPL headers/code.
 4. Record approval in `$SOMMELIER_RUNS/landing.approved` as `<ref> <8-char-sha>` and queue the ref in `$SOMMELIER_RUNS/landing.queue`.
 
-## 5. GPU-Safe Game Testing
+## 5. Test Runs of the Target
 
 - Never run `swarm/run-title.sh` while `swarm/lander.sh` holds `.integrate.lock` for a code batch.
-- Wait for the integration lock to clear before starting a GPU test run, then post `RUN_RESULT` on the bus (under 400 characters, with commit, seconds, frame count, last DLL, and stop/screenshot summary) and update `$SOMMELIER_RUNS/STATE.md` (or `state.md`).
+- Wait for the integration lock to clear before starting a run, then post `RUN_RESULT` on the bus (under 400 characters, with commit, seconds and the run summary).
 
 ## 6. Hub upgrades
 
-When upgrading `sommelier.exe`:
-1. Smoke-test the new `sommelier.exe` binary on port `7399` before touching the live `serve` daemon.
+When upgrading the `sommelier` binary:
+1. Smoke-test the new binary on port `7399` before touching the live `serve` daemon.
 2. Only after the smoke test passes, replace the live `serve` daemon binary.
 3. Restart `bus-listen.sh` so the coordinator listener reconnects cleanly.

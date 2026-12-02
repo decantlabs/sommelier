@@ -177,7 +177,6 @@ probe=$(last 'present probe: frame [0-9]* (thread')
   echo "screenshot: $(tail -1 "$OUT/shot.txt" 2>/dev/null)"
   for at in $SHOTS; do echo "screenshot at $at s: $(tail -1 "$OUT/shot-$at.txt" 2>/dev/null)"; done
 } | tee "$OUT/summary.txt"
-SOMMELIER_RUNS="$RUNS" sh "$HERE/metrics.sh" "$OUT" >/dev/null 2>&1 || true
 if [ -n "${SOMMELIER_URL:-}" ] && command -v "${SOMMELIER_BIN:-sommelier}" >/dev/null 2>&1; then
   _run_outcome=pass
   grep -aqE 'Removing Device|UNHANDLED' "$LOG" 2>/dev/null && _run_outcome=fail

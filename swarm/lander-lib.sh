@@ -24,9 +24,10 @@ game_run_decision() {
   fi
 }
 
-# Crates whose tests use the GPU, the game's memory or start processes: only these run under the
-# game lock, so game runs wait for minutes less. Everything else is tested without the lock.
-GPU_CRATES=${SOMMELIER_GPU_CRATES:-"decant-d3d12x decant-dxil decant-shader-ab decant-shader-harness decant-shader-bench decant-ffx decant-bvh decant-xmem decant-launch"}
+# Crates whose tests need exclusive hardware (a GPU, a device) or start processes: only these run
+# under the run lock, so runs of the target wait minutes less. Everything else is tested without
+# the lock. None by default (SOMMELIER_GPU_CRATES, space separated).
+GPU_CRATES=${SOMMELIER_GPU_CRATES:-}
 GPU_EXCLUDE=""
 GPU_ONLY=""
 for _c in $GPU_CRATES; do
@@ -47,7 +48,7 @@ LANDER_INFRA_PATTERNS=${LANDER_INFRA_PATTERNS:-"timed out|No space left|could no
 # workflows), bring in outside code (the lock file) or are the checks themselves.
 # This list also holds the files that agents and tools read. It must stay equal to the hold list of the hub
 # (bus/src/gate/rules.rs) and to GUARDED_PATHS in templates/workflows/factory-batch.yml.
-GUARD='(^|/)(\.github|\.claude|\.cursor|\.devcontainer)/|(^|/)(CLAUDE|AGENTS)\.md$|(^|/)(AGENTS\.override\.md|CLAUDE\.local\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.envrc)$|(^|/)\.?(rustfmt|clippy)\.toml$|(^|/)deny\.toml$|^(swarm|sommelier|bus)/|(^|/)build\.rs$|\.(sh|ps1|cmd|bat)$|(^|/)Cargo\.lock$|(^|/)decant-repo-check/'
+GUARD='(^|/)(\.github|\.claude|\.cursor|\.devcontainer)/|(^|/)(CLAUDE|AGENTS)\.md$|(^|/)(AGENTS\.override\.md|CLAUDE\.local\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.envrc)$|(^|/)\.?(rustfmt|clippy)\.toml$|(^|/)deny\.toml$|^(swarm|sommelier|bus)/|(^|/)build\.rs$|\.(sh|ps1|cmd|bat)$|(^|/)Cargo\.lock$'
 
 # Only the lander and a fixed vocabulary reach $FIND, because that file wakes an agent. Text that a
 # patch or a compiler can shape (paths, compiler output) goes to lander.log and the wake file gets a
@@ -152,7 +153,7 @@ gpu_crate_tests() {
     gpu_remaining_after=${gpu_remaining#"$c"}
     gpu_remaining_after=${gpu_remaining_after# }
     echo "== gpu crate $c"
-    case $c in decant-d3d12x|decant-dxil|decant-xmem) gpu_crate_limit=300 ;; *) gpu_crate_limit=60 ;; esac
+    gpu_crate_limit=${LANDER_GPU_CRATE_LIMIT:-300}
     gpu_build_limit=600
     [ "$gpu_left" -lt "$gpu_build_limit" ] && gpu_build_limit=$gpu_left
     timeout "$gpu_build_limit" cargo test --locked --no-run -p "$c" || { echo "GPU CRATE BUILD FAILED OR TOTAL LIMIT EXPIRED: $c; not yet tested: $c $gpu_remaining_after"; return 1; }
@@ -223,7 +224,7 @@ lander_verify() {
   # Everything that needs no GPU runs first, without the game lock: the repository check, the
   # test build and clippy. Only the test run itself holds the lock, so game runs wait minutes less.
   ( export CARGO_BUILD_JOBS=12 &&
-    { echo "== repo-check" >>"$_vlog"; cargo run --locked -q -p decant-repo-check --bin check_repository >>"$_vlog" 2>&1 || exit 11; } &&
+    { [ -z "${SOMMELIER_REPO_CHECK:-}" ] || { echo "== repo-check" >>"$_vlog"; sh -c "$SOMMELIER_REPO_CHECK" >>"$_vlog" 2>&1; } || exit 11; } &&
     { echo "== test build" >>"$_vlog"; cargo test --workspace --locked --no-run >>"$_vlog" 2>&1 || exit 12; } &&
     { echo "== test (crates that need no GPU, without the game lock)" >>"$_vlog"; cargo test --workspace --locked $GPU_EXCLUDE >>"$_vlog" 2>&1 || exit 12; } &&
     { echo "== clippy" >>"$_vlog"; cargo clippy --workspace --all-targets --locked -- -D warnings >>"$_vlog" 2>&1 || exit 13; } )
@@ -574,7 +575,7 @@ lander_land_or_split() {
       names=""
       for _r in $_rebased; do names="$names ${_r#*/}"; done
       BUS send LANDED "main is $sha:$names" --topic status --ref "$sha"
-      _post=${LANDER_POST_LAND_HOOK:-${HERE:-}/post-land.sh}
+      _post=${LANDER_POST_LAND_HOOK:-}
       if [ -n "$_post" ] && [ -f "$_post" ]; then
         sh "$_post" "$sha" "${LAST_RUN_FOLDER:-}" >>"$LOG" 2>&1 || true
       fi

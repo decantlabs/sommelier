@@ -32,7 +32,7 @@ git checkout -q --detach "$tip"
 if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$SOMMELIER_UPSTREAM/main")" ]; then echo "RESULT already on main:$landed"; exit 0; fi
 step() { name=$1; shift; echo "== $name" >>"$LOG"; if "$@" >>"$LOG" 2>&1; then return 0; fi
   echo "RESULT FAILED at $name for:$landed (log $LOG)"; grep -E "^(error|test .* FAILED|failures:|---- .* stdout)|panicked at|warning: unused|error\[" "$LOG" | tail -25; exit 1; }
-step repo-check cargo run --locked -q -p decant-repo-check --bin check_repository
+[ -z "${SOMMELIER_REPO_CHECK:-}" ] || step repo-check sh -c "$SOMMELIER_REPO_CHECK"
 step test cargo test --workspace --locked
 step clippy cargo clippy --workspace --all-targets --locked -- -D warnings
 cd "$WT"
