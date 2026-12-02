@@ -60,7 +60,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shell syntax
-        run: for f in swarm/*.sh bus/scripts/*.sh; do sh -n "$f"; done
+        run: |
+          for f in swarm/*.sh bus/scripts/*.sh; do
+            case "$(head -n 1 "$f")" in
+              *bash*) bash -n "$f" ;;
+              *) sh -n "$f" ;;
+            esac
+          done
       - name: Lander tests
         run: |
           git config --global user.email ci@example.invalid
