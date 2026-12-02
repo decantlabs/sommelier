@@ -1,6 +1,8 @@
 # Running the hub
 
-For the owner of the hub (owner). Everything here runs on the Windows PC that hosts the hub. All commands are PowerShell and start in the sommelier folder.
+For the owner of the hub (owner). The commands below are PowerShell on Windows; see
+[Linux and containers](#linux-and-containers) for the equivalent on Linux, which is also a
+common place to run a production hub. All commands start in the sommelier folder.
 
 ## What runs where
 
@@ -85,7 +87,6 @@ $data = "$env:LOCALAPPDATA\sommelier"
 * `token add` prints the token (`sb_` and 48 hex digits) on stdout and a note on stderr. The default role is `member`. Hand the token over privately (a direct message, never an issue comment or the bus itself).
 * `token list` shows name, role and creation time. The file holds only salted hashes, so a lost token cannot be shown again: `sommelier token rotate NAME` issues a new one with the same role and the old one stops working within seconds.
 * `token revoke` removes the entry. A running hub rereads `tokens.json` every 2 seconds and closes every open connection of that token within about 2 more seconds. The client sees `token revoked` and stops.
-* There is no rotate command. To replace a token: `revoke`, then `add` with the same name. `add` refuses a name that already has a token.
 
 ### Roles
 
@@ -151,3 +152,58 @@ The address stays the same, so members change nothing.
 6. Run `scripts/check.ps1` (or `sommelier whoami` and a CHAT) through the public address.
 
 The hub rebuilds the message ids and the claim table from `bus.jsonl` on start. Claims restored this way get a fresh timeout from the moment of the start.
+
+## Linux and containers
+
+Everything above works the same on Linux: `sommelier serve`, `sommelier token`, and the client
+commands take the same flags. The differences are the data folder, the service manager, and how
+TLS terminates.
+
+* Data folder: `$SOMMELIER_DATA`, else `$XDG_DATA_HOME/sommelier` or `~/.local/share/sommelier`
+  (see the `--data` row in [Hub settings](#hub-settings)).
+* Build the same way: `cargo build --release`. There is no `.exe`; the binary is
+  `target/release/sommelier`.
+* Running under systemd, as a plain process:
+
+  ```ini
+  # /etc/systemd/system/sommelier.service
+  [Unit]
+  Description=Sommelier hub
+  After=network-online.target
+
+  [Service]
+  ExecStart=/usr/local/bin/sommelier serve --listen 127.0.0.1:7300 --data /var/lib/sommelier
+  Restart=on-failure
+  DynamicUser=yes
+  StateDirectory=sommelier
+
+  [Install]
+  WantedBy=multi-user.target
+  ```
+
+  `systemctl enable --now sommelier`; logs go to `journalctl -u sommelier`. A tunnel (cloudflared,
+  or any reverse proxy that forwards WebSocket upgrades) runs as its own unit or sidecar and
+  points at `127.0.0.1:7300`, exactly as in [What runs where](#what-runs-where).
+* Running in a container: the hub needs only the binary, the dashboard files (`bus/ui/`, passed
+  with `--ui`) and a writable volume for `--data`. A minimal image:
+
+  ```dockerfile
+  FROM rust:1 AS build
+  WORKDIR /src
+  COPY . .
+  RUN cargo build --release --locked
+
+  FROM debian:stable-slim
+  RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+      && rm -rf /var/lib/apt/lists/*
+  COPY --from=build /src/target/release/sommelier /usr/local/bin/sommelier
+  COPY bus/ui/ /usr/share/sommelier/ui/
+  VOLUME /data
+  USER 65534:65534
+  CMD ["sommelier", "serve", "--listen", "0.0.0.0:7300", "--data", "/data", "--ui", "/usr/share/sommelier/ui"]
+  ```
+
+  `git` is required because the hub inspects bundles through it (`bundle::runner`). Put the TLS
+  termination and any network restriction in front of the container the same way you would any
+  other service: a reverse proxy or tunnel sidecar in the same pod/compose network, `--listen`
+  kept on an address the proxy alone can reach, and the data volume mounted nowhere else.

@@ -46,8 +46,10 @@ in id order, with no gap and no duplicate between them.
 
 The hub sends a WebSocket ping every 30 seconds. Clients should answer pongs
 (every WebSocket library does) and should send their own ping every 30 seconds
-as well. Cloudflare closes WebSockets that stay silent for a while (about 100
-seconds, see DESIGN.md), and the pings keep them open.
+as well. Reverse proxies and tunnels commonly close a WebSocket that stays
+completely silent for roughly a minute or two; neither Cloudflare nor most
+other providers publish an exact number, so the 30 s interval is kept well
+under any plausible one rather than tuned to a specific figure.
 
 ## 2. Frames
 
