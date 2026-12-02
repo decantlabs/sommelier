@@ -229,13 +229,81 @@ struct ConnInfo {
     live: bool,
 }
 
-pub(crate) const SESSION_TTL_SECS: u64 = 12 * 60 * 60;
+pub(crate) const SESSION_TTL_SECS: u64 = 14 * 24 * 60 * 60; // a "remember me" cookie; survives restarts now
 const SESSION_TTL_MS: u64 = SESSION_TTL_SECS * 1000;
 const MAX_SESSIONS: usize = 1024;
 
+/// Sessions survive hub restarts. In memory and in `sessions.json` the key is
+/// SHA-256(session id), and the token is stored XOR-ed with a pad derived from the session id, so
+/// the file alone (without the browser's session cookie) reveals no token.
 struct SessionEntry {
-    token: String,
+    enc: Vec<u8>,
     expires_ms: u64,
+}
+
+fn session_key(sid: &str) -> String {
+    hmac_sha256(b"sommelier-session-key", sid.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn session_pad(sid: &str, n: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(n);
+    let mut i = 0u8;
+    while out.len() < n {
+        out.extend_from_slice(&hmac_sha256(sid.as_bytes(), &[b'p', i]));
+        i = i.wrapping_add(1);
+    }
+    out.truncate(n);
+    out
+}
+
+fn session_xor(sid: &str, data: &[u8]) -> Vec<u8> {
+    data.iter().zip(session_pad(sid, data.len())).map(|(a, b)| a ^ b).collect()
+}
+
+fn load_sessions(path: &std::path::Path) -> HashMap<String, SessionEntry> {
+    let now = now_ms();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&text) else {
+        return HashMap::new();
+    };
+    map.into_iter()
+        .filter_map(|(k, v)| {
+            let e = v.get("e")?.as_u64()?;
+            let hex = v.get("t")?.as_str()?;
+            let enc: Option<Vec<u8>> = (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+                .collect();
+            (e > now).then_some((k, SessionEntry { enc: enc?, expires_ms: e }))
+        })
+        .collect()
+}
+
+fn save_sessions(path: &std::path::Path, sessions: &HashMap<String, SessionEntry>) {
+    let map: Map<String, Value> = sessions
+        .iter()
+        .map(|(k, s)| {
+            let hex: String = s.enc.iter().map(|b| format!("{b:02x}")).collect();
+            (k.clone(), json!({"t": hex, "e": s.expires_ms}))
+        })
+        .collect();
+    let tmp = path.with_extension("json.tmp");
+    let ok = (|| -> io::Result<()> {
+        let mut f = OpenOptions::new().write(true).create(true).truncate(true).open(&tmp)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        f.write_all(Value::Object(map).to_string().as_bytes())?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    if let Err(e) = ok {
+        eprintln!("sommelier: cannot save sessions: {e}");
+    }
 }
 
 pub struct Hub {
@@ -247,6 +315,7 @@ pub struct Hub {
     state: Mutex<State>,
     buckets: Mutex<HashMap<String, Bucket>>,
     sessions: Mutex<HashMap<String, SessionEntry>>,
+    sessions_path: PathBuf,
     tx: broadcast::Sender<Arc<Entry>>,
     conns: Mutex<HashMap<u64, ConnInfo>>,
     next_conn: AtomicU64,
@@ -376,6 +445,7 @@ impl Hub {
         std::fs::create_dir_all(&cfg.data_dir)?;
         let log_path = cfg.data_dir.join("bus.jsonl");
         let tokens_path = cfg.data_dir.join("tokens.json");
+        let sessions_path = cfg.data_dir.join("sessions.json");
         let tokens = TokenFile::load(&tokens_path)?;
         let tokens_stamp = file_stamp(&tokens_path);
         let hub_id = load_hub_id(&cfg.data_dir)?;
@@ -477,7 +547,8 @@ impl Hub {
                 keys,
             }),
             buckets: Mutex::new(HashMap::new()),
-            sessions: Mutex::new(HashMap::new()),
+            sessions: Mutex::new(load_sessions(&sessions_path)),
+            sessions_path,
             tx,
             conns: Mutex::new(HashMap::new()),
             next_conn: AtomicU64::new(1),
@@ -777,9 +848,14 @@ impl Hub {
             }
         }
         {
-            let tokens = self.tokens.read().unwrap_or_else(|e| e.into_inner());
+            // Revoked tokens are refused in lookup_session (the token is only readable with the
+            // session cookie), so the periodic sweep only needs to drop expired entries.
             let mut sessions = lock(&self.sessions);
-            sessions.retain(|_, s| s.expires_ms > now && tokens.lookup(&s.token).is_some());
+            let before = sessions.len();
+            sessions.retain(|_, s| s.expires_ms > now);
+            if sessions.len() != before {
+                save_sessions(&self.sessions_path, &sessions);
+            }
         }
     }
 
@@ -884,27 +960,34 @@ impl Hub {
             }
         }
         sessions.insert(
-            sid.clone(),
+            session_key(&sid),
             SessionEntry {
-                token,
+                enc: session_xor(&sid, token.as_bytes()),
                 expires_ms: now.saturating_add(SESSION_TTL_MS),
             },
         );
+        save_sessions(&self.sessions_path, &sessions);
         Ok((sid, member))
     }
 
     pub(crate) fn delete_session(&self, sid: &str) {
-        lock(&self.sessions).remove(sid);
+        let mut sessions = lock(&self.sessions);
+        if sessions.remove(&session_key(sid)).is_some() {
+            save_sessions(&self.sessions_path, &sessions);
+        }
     }
 
     pub(crate) fn lookup_session(&self, sid: &str) -> Result<(Member, String), (StatusCode, String)> {
         let now = now_ms();
+        let key = session_key(sid);
         let token = {
             let mut sessions = lock(&self.sessions);
-            match sessions.get(sid) {
-                Some(entry) if entry.expires_ms > now => entry.token.clone(),
+            match sessions.get(&key) {
+                Some(entry) if entry.expires_ms > now => {
+                    String::from_utf8(session_xor(sid, &entry.enc)).unwrap_or_default()
+                }
                 Some(_) => {
-                    sessions.remove(sid);
+                    sessions.remove(&key);
                     return Err((
                         StatusCode::UNAUTHORIZED,
                         "session expired or unknown, sign in again".to_string(),
@@ -921,7 +1004,7 @@ impl Hub {
         match self.check_token(Some(token)) {
             Ok(ok) => Ok(ok),
             Err(err) => {
-                lock(&self.sessions).remove(sid);
+                self.delete_session(sid);
                 Err(err)
             }
         }
@@ -1976,5 +2059,32 @@ mod tests {
         let wait = b.take(1.0, 2.0, t0).unwrap_err();
         assert!((wait - 1.0).abs() < 1e-9);
         assert!(b.take(1.0, 2.0, t0 + Duration::from_millis(1001)).is_ok());
+    }
+
+    #[test]
+    fn sessions_survive_a_restart_without_leaking_the_token_on_disk() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path();
+        let mut tokens = TokenFile::default();
+        let token = tokens.add("alice", Role::Member).unwrap();
+        tokens.save(&path.join("tokens.json")).unwrap();
+
+        let hub = Hub::open(HubConfig::new(path)).unwrap();
+        let (sid, member) = hub.create_session(Some(token.clone())).unwrap();
+        assert_eq!(member.name, "alice");
+        drop(hub);
+
+        // the token itself must not appear verbatim in sessions.json
+        let raw = std::fs::read_to_string(path.join("sessions.json")).unwrap();
+        assert!(!raw.contains(&token));
+
+        // a fresh Hub, opened after a restart, still accepts the old session id
+        let hub = Hub::open(HubConfig::new(path)).unwrap();
+        let (looked_up, looked_up_token) = hub.lookup_session(&sid).unwrap();
+        assert_eq!(looked_up.name, "alice");
+        assert_eq!(looked_up_token, token);
+
+        hub.delete_session(&sid);
+        assert!(hub.lookup_session(&sid).is_err());
     }
 }
