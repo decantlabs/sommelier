@@ -24,11 +24,12 @@ details for one command: sommelier help <command>  or  sommelier <command> --hel
 HUB OWNER
   sommelier serve [--listen 127.0.0.1:7300] [--data DIR] [--rate 2] [--burst 30]
                [--policy PATH] [--claim-ttl MINUTES] [--max-body BYTES] [--kind-limit KIND=CHARS] [--quiet]
-               [--join on|off] [--join-pow-bits N] [--factory FILE]
+               [--join on|off] [--join-pow-bits N] [--factory FILE] [--bind-tokens]
   sommelier token add NAME [--role member|orchestrator|observer] [--data DIR]
   sommelier token rotate NAME [--data DIR]
   sommelier token revoke NAME [--data DIR]
   sommelier token list [--data DIR]
+  sommelier token release NAME... [--data DIR]
   sommelier policy publish FILE | policy rollback VERSION [--data DIR]
 
 KEY MEMBERS (no token, no account)
@@ -277,7 +278,7 @@ async fn cmd_serve(raw: &[String]) -> Result<(), String> {
             "join-pow-bits",
             "factory",
         ],
-        &["quiet", "no-ui"],
+        &["quiet", "no-ui", "bind-tokens"],
     )?;
     let listen = a
         .get("listen")
@@ -327,6 +328,7 @@ async fn cmd_serve(raw: &[String]) -> Result<(), String> {
         cfg.join.proof_of_work_bits = bits;
     }
     cfg.verbose = !a.flag("quiet");
+    cfg.bind_tokens = a.flag("bind-tokens");
     cfg.ui_dir = if a.flag("no-ui") {
         None
     } else {
@@ -466,9 +468,31 @@ fn cmd_token(raw: &[String]) -> Result<(), String> {
                 println!("{:<20} {:<13} {}", m.name, m.role.as_str(), m.created);
             }
         }
+        ["release", ..] => {
+            let names = &a.pos[1..];
+            if names.is_empty() {
+                return Err("usage: sommelier token release NAME...".into());
+            }
+            let bindings_path = dir.join("bindings.json");
+            let mut all: serde_json::Map<String, Value> = std::fs::read(&bindings_path)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default();
+            for name in names {
+                if all.remove(name.to_ascii_lowercase().as_str()).is_some() {
+                    eprintln!("released {name}: the next connection binds it again");
+                } else {
+                    eprintln!("not bound: {name}");
+                }
+            }
+            let tmp = bindings_path.with_extension("json.tmp");
+            std::fs::write(&tmp, serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            std::fs::rename(&tmp, &bindings_path).map_err(|e| e.to_string())?;
+        }
         _ => {
             return Err(
-                "usage: sommelier token add NAME [--role R] | rotate NAME | revoke NAME | list"
+                "usage: sommelier token add NAME [--role R] | rotate NAME | revoke NAME | list | release NAME..."
                     .into(),
             );
         }

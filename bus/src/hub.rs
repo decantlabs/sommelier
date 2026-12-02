@@ -81,6 +81,11 @@ pub struct HubConfig {
     pub test: crate::report::ops::TestConfig,
     /// The front door, see `door`.
     pub door: crate::door::DoorConfig,
+    /// Bind each member token to the network block (the /24 of IPv4, /48 of IPv6) its holder first
+    /// connects from. A shared invite then works from only one place; a second place is refused
+    /// until the owner clears `bindings.json` in the data folder for that member. Off by default
+    /// because members on shared or rotating exit addresses (campus NAT, some VPNs) would collide.
+    pub bind_tokens: bool,
 }
 
 impl HubConfig {
@@ -106,6 +111,7 @@ impl HubConfig {
             stamp: Default::default(),
             test: Default::default(),
             door: Default::default(),
+            bind_tokens: false,
         }
     }
 }
@@ -1151,7 +1157,11 @@ impl Hub {
             return Ok((public_member(), params, Credential(Cred::Public), slot));
         }
         let (m, cred) = if header.is_some() {
-            self.check_auth(header)?
+            let (m, cred) = self.check_auth(header)?;
+            if let Cred::Token(tok) = &cred.0 {
+                self.bind_check(&m, tok, ip)?;
+            }
+            (m, cred)
         } else if let Some(sid) = session_id {
             let host = req.headers().get("host").and_then(|v| v.to_str().ok());
             let origin = req.headers().get("origin").and_then(|v| v.to_str().ok());
@@ -1267,6 +1277,53 @@ impl Hub {
         drop(st);
         self.note_door(&member, block.as_deref());
         Ok(json!({"member": member, "joined": true, "id": id}))
+    }
+
+    /// Binds a member's token to the network block it is first used from (see
+    /// `HubConfig::bind_tokens`). Only bearer-token connections from members are checked: the
+    /// dashboard (session cookie), loopback without a tunnel header, and the owner/orchestrator/hub
+    /// roles are exempt. `bindings.json` is read fresh on every check, so an owner moves or clears a
+    /// binding by editing that file; no restart. A new token for the same name (rotation) binds afresh.
+    fn bind_check(&self, m: &Member, tok: &str, ip: std::net::IpAddr) -> Result<(), (StatusCode, String)> {
+        static BIND_LOCK: Mutex<()> = Mutex::new(());
+        if !self.cfg.bind_tokens || m.role != Role::Member || ip.to_canonical().is_loopback() {
+            return Ok(());
+        }
+        let block = self.door.block(ip);
+        let fp: String = hmac_sha256(b"sommelier-bind-v1", tok.as_bytes())[..6]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let path = self.cfg.data_dir.join("bindings.json");
+        let _g = lock(&BIND_LOCK);
+        let mut all: Map<String, Value> = std::fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        match all.get(&m.name) {
+            Some(b) if b.get("token").and_then(Value::as_str) == Some(fp.as_str()) => {
+                if b.get("block").and_then(Value::as_str) == Some(block.as_str()) {
+                    return Ok(());
+                }
+                Err((
+                    StatusCode::FORBIDDEN,
+                    format!(
+                        "this invite is bound to the network it was first used from and is in use \
+                         there; each person needs their own invite. If you moved, ask the hub owner \
+                         to release {}",
+                        m.name
+                    ),
+                ))
+            }
+            _ => {
+                all.insert(m.name.clone(), json!({"block": block, "token": fp, "since": rfc3339(now_ms())}));
+                let tmp = path.with_extension("json.tmp");
+                if std::fs::write(&tmp, serde_json::to_vec_pretty(&all).unwrap_or_default()).is_ok() {
+                    let _ = std::fs::rename(&tmp, &path);
+                }
+                Ok(())
+            }
+        }
     }
 
     /// Notes the address block of a member in the side store, without the state lock.
@@ -2086,5 +2143,43 @@ mod tests {
 
         hub.delete_session(&sid);
         assert!(hub.lookup_session(&sid).is_err());
+    }
+
+    #[test]
+    fn bind_check_binds_first_then_refuses_other_networks() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path();
+        let mut tokens = TokenFile::default();
+        let tok = tokens.add("alice", Role::Member).unwrap();
+        tokens.save(&path.join("tokens.json")).unwrap();
+        let mut cfg = HubConfig::new(path);
+        cfg.bind_tokens = true;
+        let member = tokens.members[0].clone();
+        let hub = Hub::open(cfg).unwrap();
+        let ip_a: std::net::IpAddr = "203.0.113.5".parse().unwrap();
+        let ip_b: std::net::IpAddr = "198.51.100.9".parse().unwrap();
+        assert!(hub.bind_check(&member, &tok, ip_a).is_ok());
+        // same network again: fine
+        assert!(hub.bind_check(&member, &tok, ip_a).is_ok());
+        // a different network: refused
+        let err = hub.bind_check(&member, &tok, ip_b).unwrap_err();
+        assert_eq!(err.0, StatusCode::FORBIDDEN);
+        // loopback is never checked
+        assert!(hub.bind_check(&member, &tok, "127.0.0.1".parse().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn bind_check_off_by_default() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path();
+        let mut tokens = TokenFile::default();
+        let tok = tokens.add("alice", Role::Member).unwrap();
+        tokens.save(&path.join("tokens.json")).unwrap();
+        let member = tokens.members[0].clone();
+        let hub = Hub::open(HubConfig::new(path)).unwrap();
+        let ip_a: std::net::IpAddr = "203.0.113.5".parse().unwrap();
+        let ip_b: std::net::IpAddr = "198.51.100.9".parse().unwrap();
+        assert!(hub.bind_check(&member, &tok, ip_a).is_ok());
+        assert!(hub.bind_check(&member, &tok, ip_b).is_ok());
     }
 }
