@@ -40,6 +40,13 @@ struct Slot {
     alerted: Option<String>,
 }
 
+/// The key of a hub in the table: its data folder with symbolic links resolved. The store finds its
+/// folder through SQLite, which reports the resolved path (`/private/var/...` for `/var/...` on macOS),
+/// so every way in must use the same form.
+fn key(data_dir: &Path) -> PathBuf {
+    std::fs::canonicalize(data_dir).unwrap_or_else(|_| data_dir.to_path_buf())
+}
+
 fn table() -> &'static Mutex<HashMap<PathBuf, Slot>> {
     static T: OnceLock<Mutex<HashMap<PathBuf, Slot>>> = OnceLock::new();
     T.get_or_init(|| Mutex::new(HashMap::new()))
@@ -77,24 +84,24 @@ pub fn configure(data_dir: &Path, file: &Path) {
         alerted: None,
     };
     refresh(&mut slot);
-    crate::lock(table()).insert(data_dir.to_path_buf(), slot);
+    crate::lock(table()).insert(key(data_dir), slot);
 }
 
 /// Forgets the feature file of this hub: the part is off again.
 pub fn clear(data_dir: &Path) {
-    crate::lock(table()).remove(data_dir);
+    crate::lock(table()).remove(&key(data_dir));
 }
 
 /// True when a feature file is configured for this hub, whether it is good or not.
 pub fn is_on(data_dir: &Path) -> bool {
-    crate::lock(table()).contains_key(data_dir)
+    crate::lock(table()).contains_key(&key(data_dir))
 }
 
 /// The map of this hub, after a look at the time stamp of the file. `None` when no file is configured
 /// or no good version of it was ever read.
 pub fn current(data_dir: &Path) -> Option<Arc<FeatureMap>> {
     let mut t = crate::lock(table());
-    let slot = t.get_mut(data_dir)?;
+    let slot = t.get_mut(&key(data_dir))?;
     refresh(slot);
     slot.map.clone()
 }
@@ -115,7 +122,7 @@ pub fn need(data_dir: &Path) -> Result<Arc<FeatureMap>, String> {
 /// The tick of the hub: looks at the file and returns the alert to raise or to close, at most one.
 pub fn on_tick(data_dir: &Path, now_ms: u64) -> Vec<Message> {
     let mut t = crate::lock(table());
-    let Some(slot) = t.get_mut(data_dir) else {
+    let Some(slot) = t.get_mut(&key(data_dir)) else {
         return Vec::new();
     };
     refresh(slot);
