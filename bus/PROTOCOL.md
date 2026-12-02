@@ -677,7 +677,7 @@ older than `keep_days` are dropped on the tick. With `keep_days` at 0 nothing is
 block count as one owner for reviews and for test reports.
 
 **Which address.** The socket peer. Behind a tunnel every peer is the loopback address, so `trust_header` names
-a header (for example `CF-Connecting-IP`) that carries the client address. It is honoured only when the socket
+a header (for example `X-Forwarded-For`, `X-Real-IP` or `CF-Connecting-IP`, whichever the proxy sets) that carries the client address. It is honoured only when the socket
 peer is the loopback address, from any other peer it is ignored. With a list of addresses the last one counts.
 
 **Limits.** Every refusal names the limit and the time to retry. WebSocket upgrades and plain requests answer

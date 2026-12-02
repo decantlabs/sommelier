@@ -75,8 +75,10 @@ max_open_orders = 200
 
 [door]
 # The front door. There is no `enabled`: a key left out keeps the default of the door.
-# A header that carries the client address behind a tunnel. Honoured only for a loopback peer.
-trust_header = "CF-Connecting-IP"
+# A header that carries the client address behind a tunnel or proxy. Honoured only for a loopback peer.
+# Name the one your proxy sets and always overwrites: X-Forwarded-For (last entry counts), X-Real-IP
+# (nginx), CF-Connecting-IP (Cloudflare).
+trust_header = "X-Forwarded-For"
 # Joins one address block may try per hour. 0 is no limit. Default: the policy join.per_block_per_hour.
 joins_per_block_per_hour = 5
 # Connections one member may hold at once. 0 is no limit. A copy of this file keeps a limit.

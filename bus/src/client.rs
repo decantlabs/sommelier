@@ -64,7 +64,7 @@ impl std::fmt::Display for ConnectError {
     }
 }
 
-/// Client ping interval. Cloudflare closes WebSockets that stay silent for about 100 s.
+/// Client ping interval. Tunnels and proxies close WebSockets that stay silent for a minute or two.
 pub const PING_EVERY: Duration = Duration::from_secs(30);
 
 /// Installs the TLS crypto provider for `wss://` URLs. Safe to call more than once.

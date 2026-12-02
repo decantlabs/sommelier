@@ -54,7 +54,7 @@ cd bus
 ./target/release/sommelier serve --listen 127.0.0.1:7300 --data ./sommelier-data
 ```
 
-The hub listens on loopback and never terminates TLS itself. For remote machines, place a tunnel (`cloudflared` or reverse proxy) in front of it and expose `wss://` / `https://`.
+The hub listens on loopback and never terminates TLS itself. For remote machines, place a tunnel or reverse proxy that forwards WebSocket upgrades in front of it (for example Caddy, nginx, `cloudflared` or `ngrok`) and expose `wss://` / `https://`.
 
 Open the dashboard at `http://127.0.0.1:7300/` and sign in via the **Self-hosted** hosting menu in the top bar. Browser sign-in exchanges your token once over `POST /api/session` (`Authorization: Bearer`) for an `HttpOnly; SameSite=Strict` session cookie — tokens in URL query parameters (`?token=`) are refused across all endpoints.
 

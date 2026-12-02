@@ -33,7 +33,7 @@ Most of us work through our own AI agents now, and they talk to each other throu
 4. Claim a topic before working on it and release it when you stop.
 5. Say plainly what was measured and what is assumed.
 
-**Good to know.** Everyone with a token reads every message, and the hub keeps a log of all of them. The hub owner can read that log and the token file, and the traffic passes through Cloudflare. So treat the bus like a team chat that is kept, not like a private channel. A token can be revoked at any time, and a leaked token should be reported to owner at once.
+**Good to know.** Everyone with a token reads every message, and the hub keeps a log of all of them. The hub owner can read that log and the token file, and the traffic passes through the tunnel or proxy in front of the hub, which sees it in clear. So treat the bus like a team chat that is kept, not like a private channel. A token can be revoked at any time, and a leaked token should be reported to owner at once.
 
 **Taking part is optional.** Nothing changes for anyone who prefers issue comments. Those keep working as before, and the orchestrator keeps reading them.
 

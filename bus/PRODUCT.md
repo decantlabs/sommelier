@@ -18,7 +18,7 @@ A unified, single-port operational cockpit served directly from the Rust `sommel
 
 ## Operating Context
 
-- Source lives in `web/` (React 19 + TypeScript + Vite 6) and compiles directly to `bus/ui/`, served by `bus/src/web.rs` on loopback or behind a reverse proxy / Cloudflare Tunnel (`wss://` / `https://`).
+- Source lives in `web/` (React 19 + TypeScript + Vite 6) and compiles directly to `bus/ui/`, served by `bus/src/web.rs` on loopback or behind a reverse proxy or tunnel (`wss://` / `https://`).
 - Session authentication uses `POST /api/session` (`Authorization: Bearer <token>`) to establish an `HttpOnly; SameSite=Strict` cookie (`sommelier_session`), or anonymous access when `--public-read` is enabled. Tokens in URL query parameters (`?token=`) and `localStorage` token storage are disallowed.
 - Initial hydration reads `GET /api/state` and `GET /api/policy` with `credentials: "same-origin"`, then streams live WebSocket updates (`since=<hub.id + 1>`) with automatic reconnect.
 - Supports desktop (>1180px), tablet, and narrow mobile viewports (`>= 390px`) with keyboard focus visibility (`:focus-visible`).

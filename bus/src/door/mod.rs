@@ -24,8 +24,9 @@ use crate::stamp::tier_table::tier_from_table;
 /// disables the limit, `trust_header: None` ignores every header, `keep_days: 0` records no blocks.
 #[derive(Clone, Debug)]
 pub struct DoorConfig {
-    /// Name of a header such as `CF-Connecting-IP` that carries the client address. It is honoured
-    /// only when the socket peer is the loopback address, which is the case behind a tunnel.
+    /// Name of a header such as `X-Forwarded-For`, `X-Real-IP` or `CF-Connecting-IP` that carries the
+    /// client address. It is honoured only when the socket peer is the loopback address, which is the
+    /// case behind a tunnel or a local proxy.
     pub trust_header: Option<String>,
     /// Joins one address block may try per hour. 0 is no limit.
     pub joins_per_block_per_hour: u32,

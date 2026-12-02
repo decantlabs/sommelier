@@ -31,7 +31,7 @@ These are facts I read on the hub PC on 25 Nov 2026. Each one names the change i
 
 All other earlier decisions stay: the policy file with hash and modes, the pure scheduler, pull with `next --wait`,
 the supervisor, the SQLite projections, own mode, the truthful UI, the prior art gate and the clean room split,
-the regression defence, the lander improvements and the small Cloudflare part.
+the regression defence, the lander improvements and the witness service.
 
 ---
 
@@ -66,7 +66,7 @@ flowchart LR
   end
 
   subgraph Edge["Edge & External"]
-    CF["Cloudflare\nTunnel (wss/https) · Access\nWorker + KV (status + stale alarm)"]
+    CF["Front door\ntunnel or reverse proxy (wss/https)\nwitness service (status + stale alarm)"]
     Git["Git Repository\nshared repo · fork · main"]
   end
 
@@ -839,7 +839,7 @@ readable source for `guide.<role>.rules` until its last rule is either a refusal
 |------------|-----------------------|------------------|
 | Hub process stops | Supervisors keep their workers running and spool to the outbox. `next` returns code 7, so nothing new starts. The guardian restarts the hub. On start it replays the log tail into `state.db`, raises HUB_RESTART, and judges no lease dead for `restart_grace_sec` | `start-hub.ps1`. `sommelier replay --verify` after a crash |
 | `state.db` is damaged | The hub renames it and rebuilds from the last snapshot plus the log | `sommelier replay` |
-| The hub PC is off | Guests finish what they hold. Offers and leases cannot be renewed, so nothing is double assigned later: on return the reaper requeues by the checkpoints. The Cloudflare Worker sees a stale snapshot after 5 minutes and alarms the owner. With a standby hub: degraded mode after promotion (section 13.5) | `sommelier promote` on the standby (open decision 3) |
+| The hub PC is off | Guests finish what they hold. Offers and leases cannot be renewed, so nothing is double assigned later: on return the reaper requeues by the checkpoints. The witness sees a stale snapshot after 5 minutes and alarms the owner. With a standby hub: degraded mode after promotion (section 13.5) | `sommelier promote` on the standby (open decision 3) |
 | The coordinator session dies or runs dry | Its role lease expires after 3 minutes. The next eligible candidate gets the lease with a new epoch and starts from guide plus handover page. A holder near a limit hands over before it dies (section 13) | `sommelier role claim coordinator` by the owner, `sommelier role veto` |
 | A guest or its supervisor disappears | Offers expire after 5 minutes. Supervised leases after 3 minutes, others after 45. Tasks return with their last checkpoint. The branch stays and the sweep tracks it | `sommelier task requeue` |
 | A guest sends wrong or hostile text | It is data. Trust level limits kinds. Hold paths stop its branch at the lander. Its FACT rows can touch only its own meters and machines. Rate limit per name. INJECTION alert when a worker reports one | `sommelier token revoke` |

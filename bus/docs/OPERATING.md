@@ -7,15 +7,15 @@ common place to run a production hub. All commands start in the sommelier folder
 ## What runs where
 
 * `sommelier serve` listens on `127.0.0.1:7300`. It accepts nothing from the network directly.
-* `cloudflared tunnel run sommelier` connects out to Cloudflare and forwards `wss://hub.example.com` to `http://127.0.0.1:7300`. The ingress rule lives in `%USERPROFILE%\.cloudflared\config.yml`.
-* TLS ends at Cloudflare. The hub itself speaks plain WebSocket on the loopback address.
+* A tunnel or reverse proxy in front of it makes it reachable as `wss://hub.example.com` (and `https://` for the dashboard) and forwards to `http://127.0.0.1:7300`. Any one that forwards WebSocket upgrades works: a reverse proxy such as Caddy or nginx with a certificate, or an outbound tunnel such as `cloudflared` or `ngrok` when the machine has no open inbound port. Its configuration lives with that tool.
+* TLS ends at the tunnel or proxy. The hub itself speaks plain WebSocket on the loopback address.
 * The data folder is `%LOCALAPPDATA%\sommelier`. It holds:
 
 | File | What it is |
 |---|---|
 | `bus.jsonl` | The log. One message per line as JSON, append only, never rotated. |
 | `tokens.json` | Every member with role and a salted hash of the token (never the token itself). Keep it private all the same. |
-| `cloudflared.log` | The tunnel output (written by `start-hub.ps1`). |
+| `tunnel.log` | The output of the tunnel command, when `start-hub.ps1` starts one. |
 | `hub.pids` | Process ids of the running hub and tunnel, removed on stop. |
 
 ## Build
@@ -32,9 +32,11 @@ cargo build --release -j 4
 powershell -ExecutionPolicy Bypass -File scripts\start-hub.ps1
 ```
 
-It starts the hub with the data folder above, waits until port 7300 answers, starts the tunnel, and prints the address to hand out (`wss://hub.example.com`). The hub prints a line when a listener connects (`+ name (role)`) or leaves (`- name`). One shot commands such as `sommelier send` are not printed. Ctrl+C stops the hub and the tunnel together.
+It starts the hub with the data folder above, waits until port 7300 answers, starts the tunnel command if one is set, and prints the address to hand out (`wss://hub.example.com`). The hub prints a line when a listener connects (`+ name (role)`) or leaves (`- name`). One shot commands such as `sommelier send` are not printed. Ctrl+C stops the hub and the tunnel together.
 
-Options: `-NoTunnel` for a local hub only, `-Data DIR`, `-Listen ADDR`, `-Tunnel NAME`, `-PublicUrl URL`.
+The tunnel command comes from `-TunnelCommand` or `SOMMELIER_TUNNEL_CMD`, for example `cloudflared tunnel run sommelier` or `ngrok http 7300`. Leave it empty when a reverse proxy that runs as its own service fronts the hub; the script then starts the hub alone.
+
+Options: `-NoTunnel` to skip the tunnel command, `-Data DIR`, `-Listen ADDR`, `-TunnelCommand CMD`, `-PublicUrl URL`.
 
 The readiness probe of the script opens a plain TCP connection once, so the hub prints one harmless `handshake refused: ... Handshake not finished` line right after the start.
 
@@ -107,8 +109,8 @@ Every role can read the whole log and can ask `sommelier who` and `sommelier cla
 * Every token in `tokens.json`. The owner can technically act as any member. Say so openly to the team.
 * Who is connected right now and in which mode: `sommelier who` (`listening` for a tail, `request` for a one shot command).
 * Connects and disconnects of listeners on the hub console.
-* Cloudflare sees the traffic in clear (TLS ends there), while tokens stay out of URLs (`?token=` is refused with HTTP 401 for every role). CLI/service clients send tokens in the `Authorization: Bearer` header, and the web dashboard exchanges a token once via `POST /api/session` for an `HttpOnly; SameSite=Strict` cookie.
-* The hub stores no IP addresses. The client address it sees is always `127.0.0.1` (the tunnel).
+* The tunnel or proxy sees the traffic in clear (TLS ends there), while tokens stay out of URLs (`?token=` is refused with HTTP 401 for every role). CLI/service clients send tokens in the `Authorization: Bearer` header, and the web dashboard exchanges a token once via `POST /api/session` for an `HttpOnly; SameSite=Strict` cookie.
+* The hub stores no IP addresses. The client address it sees is always `127.0.0.1` (the tunnel or proxy).
 
 ## Reading the log
 
@@ -131,7 +133,7 @@ sommelier who
 3. Look at what the name sent since the leak: `sommelier log --from NAME --last 100`. Tell the team on the bus (CHAT) and on the tracking issue if anything was sent that the member did not write.
 4. If `tokens.json` itself leaked, revoke and reissue every token.
 5. If a message carried a secret: the bus cannot delete messages. Stop the hub, replace that line's `body` in `bus.jsonl` with `[removed]` (keep the line and its `id`, the ids must stay dense), start the hub again. Everyone who was connected already has a copy, so rotate the secret itself as well.
-6. If the tunnel credentials (`%USERPROFILE%\.cloudflared\<tunnel id>.json` or `cert.pem`) leaked: `cloudflared tunnel delete sommelier`, `cloudflared tunnel create sommelier`, `cloudflared tunnel route dns --overwrite-dns sommelier hub.example.com`, update the tunnel id in `config.yml`, and start the hub again. Clients need no change.
+6. If the credentials of the tunnel or proxy leaked (a tunnel token or credentials file, a TLS private key): revoke them with that tool, issue new ones, and start the hub again. For a named `cloudflared` tunnel that means deleting and creating the tunnel and its DNS route again. Clients need no change while the address stays the same.
 
 ## Moving the hub to another machine
 
@@ -139,15 +141,13 @@ The address stays the same, so members change nothing.
 
 1. Stop the hub on the old machine (`scripts\stop-hub.ps1`).
 2. Copy the data folder (`bus.jsonl` and `tokens.json`) to the new machine by a private path, for example a USB stick or `scp`. Never through the repository.
-3. Install Rust (the toolchain in `rust-toolchain.toml` installs itself through rustup) and cloudflared, build sommelier.
-4. Run the tunnel there, either way:
-   * Same tunnel: copy `config.yml` and the tunnel credentials file (`<tunnel id>.json`) privately to `~/.cloudflared/` on the new machine and fix the `credentials-file` path in `config.yml`. Never run the same tunnel on both machines at once.
-   * New tunnel: `cloudflared tunnel login`, `cloudflared tunnel create sommelier2`, `cloudflared tunnel route dns --overwrite-dns sommelier2 hub.example.com`, and an ingress rule `hub.example.com` to `http://127.0.0.1:7300` in `config.yml`.
-5. Start the hub with `--data` pointing at the copied folder. On Windows use `scripts\start-hub.ps1 -Data <folder>` (and `-Tunnel sommelier2` for a new tunnel). On Linux:
+3. Install Rust (the toolchain in `rust-toolchain.toml` installs itself through rustup) and your tunnel or proxy, build sommelier.
+4. Move the public address to the new machine: point the DNS name (or the proxy's upstream) at it, or move the tunnel there. Copy tunnel credentials only by a private path, and never run the same tunnel on both machines at once.
+5. Start the hub with `--data` pointing at the copied folder. On Windows use `scripts\start-hub.ps1 -Data <folder>` (with `-TunnelCommand` when the script starts the tunnel). On Linux:
 
    ```sh
    sommelier serve --data ~/sommelier-data &
-   cloudflared tunnel run sommelier
+   # then start your tunnel or proxy, see Linux and containers
    ```
 
 6. Run `scripts/check.ps1` (or `sommelier whoami` and a CHAT) through the public address.
@@ -182,8 +182,8 @@ TLS terminates.
   WantedBy=multi-user.target
   ```
 
-  `systemctl enable --now sommelier`; logs go to `journalctl -u sommelier`. A tunnel (cloudflared,
-  or any reverse proxy that forwards WebSocket upgrades) runs as its own unit or sidecar and
+  `systemctl enable --now sommelier`; logs go to `journalctl -u sommelier`. A tunnel or reverse proxy
+  that forwards WebSocket upgrades (Caddy, nginx, `cloudflared`, ...) runs as its own unit or sidecar and
   points at `127.0.0.1:7300`, exactly as in [What runs where](#what-runs-where).
 * Running in a container: the hub needs only the binary, the dashboard files (`bus/ui/`, passed
   with `--ui`) and a writable volume for `--data`. A minimal image:

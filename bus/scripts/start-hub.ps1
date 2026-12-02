@@ -1,25 +1,27 @@
 <#
 .SYNOPSIS
-Starts the sommelier hub and the Cloudflare tunnel in front of it. Ctrl+C stops both.
+Starts the sommelier hub and, optionally, the tunnel command in front of it. Ctrl+C stops both.
 
 .DESCRIPTION
 Uses target\release\sommelier.exe when it exists, else target\debug\sommelier.exe, else a
 sommelier on the PATH. The hub keeps its log (bus.jsonl) and its tokens (tokens.json)
-in the data folder, by default %LOCALAPPDATA%\sommelier. The tunnel output goes to
-cloudflared.log in the same folder. The process ids are written to hub.pids so that
+in the data folder, by default %LOCALAPPDATA%\sommelier. The tunnel command comes from
+-TunnelCommand or SOMMELIER_TUNNEL_CMD (for example `cloudflared tunnel run sommelier` or
+`ngrok http 7300`); its output goes to tunnel.log in the same folder. Without one the hub
+starts alone, for example behind a reverse proxy that runs as its own service. The process ids are written to hub.pids so that
 scripts\stop-hub.ps1 can stop a hub started from another window.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File scripts\start-hub.ps1
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File scripts\start-hub.ps1 -NoTunnel
+powershell -ExecutionPolicy Bypass -File scripts\start-hub.ps1 -TunnelCommand 'cloudflared tunnel run sommelier'
 #>
 [CmdletBinding()]
 param(
     [string]$Data = (Join-Path $env:LOCALAPPDATA 'sommelier'),
     [string]$Listen = '127.0.0.1:7300',
-    [string]$Tunnel = 'sommelier',
+    [string]$TunnelCommand = $env:SOMMELIER_TUNNEL_CMD,
     [string]$PublicUrl = $env:SOMMELIER_PUBLIC_URL,
     [switch]$NoTunnel
 )
@@ -38,12 +40,15 @@ function Find-Sommelier {
     throw "no sommelier.exe found under $root\target or on the PATH. Build it first: cargo build --release -j 4"
 }
 
-function Find-Cloudflared {
-    $p = Join-Path $env:USERPROFILE '.cargo\bin\cloudflared.exe'
-    if (Test-Path $p) { return $p }
-    $cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    throw 'cloudflared not found in %USERPROFILE%\.cargo\bin or on the PATH. Use -NoTunnel for a local hub only.'
+# Splits the tunnel command into the program (the first word) and its arguments (the rest, as written).
+function Split-TunnelCommand([string]$Line) {
+    $line = $Line.Trim()
+    $cut = $line.IndexOf(' ')
+    $name = if ($cut -lt 0) { $line } else { $line.Substring(0, $cut) }
+    $rest = if ($cut -lt 0) { '' } else { $line.Substring($cut + 1).Trim() }
+    $cmd = Get-Command $name -ErrorAction SilentlyContinue
+    if (-not $cmd) { throw "tunnel program '$name' not found on the PATH. Fix -TunnelCommand / SOMMELIER_TUNNEL_CMD, or use -NoTunnel." }
+    return @($cmd.Source, $rest)
 }
 
 function Test-Listening([string]$HostName, [int]$Port) {
@@ -63,7 +68,7 @@ if (Test-Listening $listenHost $listenPort) {
 
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 $pidFile = Join-Path $Data 'hub.pids'
-$cfLog = Join-Path $Data 'cloudflared.log'
+$tunnelLog = Join-Path $Data 'tunnel.log'
 
 Write-Host "binary: $exe"
 $hub = Start-Process -FilePath $exe -ArgumentList @('serve', '--listen', $Listen, '--data', "`"$Data`"") -NoNewWindow -PassThru
@@ -80,26 +85,33 @@ if (-not $up) {
     throw "the hub did not open $Listen within 10 s"
 }
 
-$cf = $null
-if (-not $NoTunnel) {
-    $cfExe = Find-Cloudflared
-    $cf = Start-Process -FilePath $cfExe -ArgumentList @('tunnel', 'run', $Tunnel) -NoNewWindow -PassThru -RedirectStandardError $cfLog
-    $null = $cf.Handle
+$tun = $null
+if (-not $NoTunnel -and $TunnelCommand) {
+    $tunnelExe, $tunnelArgs = Split-TunnelCommand $TunnelCommand
+    $startArgs = @{ FilePath = $tunnelExe; NoNewWindow = $true; PassThru = $true; RedirectStandardError = $tunnelLog }
+    if ($tunnelArgs) { $startArgs.ArgumentList = $tunnelArgs }
+    $tun = Start-Process @startArgs
+    $null = $tun.Handle
 }
 
-$pids = @{ hub = $hub.Id; tunnel = $(if ($cf) { $cf.Id } else { $null }); data = $Data }
+$pids = @{
+    hub = $hub.Id
+    tunnel = $(if ($tun) { $tun.Id } else { $null })
+    tunnel_name = $(if ($tun) { $tun.ProcessName } else { $null })
+    data = $Data
+}
 $pids | ConvertTo-Json | Set-Content -Path $pidFile -Encoding UTF8
 
 $members = @(& $exe token list --data $Data).Count
 
 Write-Host ''
 Write-Host "hub        ws://$Listen (data in $Data)"
-if ($cf) {
-    Write-Host "tunnel     $Tunnel (output in $cfLog)"
-    Write-Host "hand out   $PublicUrl" -ForegroundColor Green
+if ($tun) {
+    Write-Host "tunnel     $TunnelCommand (output in $tunnelLog)"
 } else {
-    Write-Host 'tunnel     not started (-NoTunnel), the hub is reachable from this machine only'
+    Write-Host 'tunnel     none started; the hub is reachable from elsewhere only through a proxy you run yourself'
 }
+Write-Host "hand out   $PublicUrl" -ForegroundColor Green
 Write-Host "members    $members token(s). Add one: & `"$exe`" token add NAME --data `"$Data`""
 Write-Host 'stop       Ctrl+C here, or scripts\stop-hub.ps1 from another window'
 Write-Host ''
@@ -110,14 +122,14 @@ try {
             Write-Warning "the hub exited with code $($hub.ExitCode)"
             break
         }
-        if ($cf -and $cf.HasExited) {
-            Write-Warning "cloudflared exited with code $($cf.ExitCode), see $cfLog"
+        if ($tun -and $tun.HasExited) {
+            Write-Warning "the tunnel exited with code $($tun.ExitCode), see $tunnelLog"
             break
         }
         Start-Sleep -Seconds 1
     }
 } finally {
-    foreach ($p in @($cf, $hub)) {
+    foreach ($p in @($tun, $hub)) {
         if ($p -and -not $p.HasExited) {
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
         }

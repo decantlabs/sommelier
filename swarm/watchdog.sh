@@ -143,10 +143,14 @@ while :; do
     else found "hub-deaf-$(date +%H%M)" "a sommelier process runs but the hub does not answer on $SOMMELIER_LOCAL"
     fi
   fi
-  if [ "$SOMMELIER_HUB_HOST" = 1 ] && [ -n "$SOMMELIER_TUNNEL" ] && ! tasklist 2>/dev/null | grep -qi '^cloudflared.exe'; then
-    ( cd "$HOME" && nohup cloudflared tunnel run "$SOMMELIER_TUNNEL" >> "$BUSDATA/cloudflared.log" 2>&1 & )
+  # The tunnel is any command (SOMMELIER_TUNNEL_CMD); its process id is kept in tunnel.pid.
+  if [ "$SOMMELIER_HUB_HOST" = 1 ] && [ -n "$SOMMELIER_TUNNEL" ] && [ -z "$SOMMELIER_TUNNEL_CMD" ]; then
+    found "tunnel-config" "SOMMELIER_TUNNEL is no longer read: set SOMMELIER_TUNNEL_CMD to the whole command, e.g. \"cloudflared tunnel run $SOMMELIER_TUNNEL\""
+  fi
+  if [ "$SOMMELIER_HUB_HOST" = 1 ] && [ -n "$SOMMELIER_TUNNEL_CMD" ] && ! { [ -s "$BUSDATA/tunnel.pid" ] && kill -0 "$(cat "$BUSDATA/tunnel.pid")" 2>/dev/null; }; then
+    ( cd "$HOME" && nohup sh -c "exec $SOMMELIER_TUNNEL_CMD" >> "$BUSDATA/tunnel.log" 2>&1 & echo $! > "$BUSDATA/tunnel.pid" )
     sleep 6; note "the tunnel was down and is started again"
-    found "tunnel-restart-$(now)" "the Cloudflare tunnel was down, the watchdog started it again"
+    found "tunnel-restart-$(now)" "the tunnel was down, the watchdog started it again ($SOMMELIER_TUNNEL_CMD, output in $BUSDATA/tunnel.log)"
   fi
   if [ -z "$SOMMELIER_URL" ]; then bus_misses=0
   elif [ "$(curl -s -o /dev/null -m 15 -w '%{http_code}' "https://${SOMMELIER_URL#*://}/" 2>/dev/null)" = 200 ] && SOMMELIER_TOKEN_FILE="$SOMMELIER_ORCH_TOKEN" timeout 20 sommelier who >/dev/null 2>&1; then bus_misses=0

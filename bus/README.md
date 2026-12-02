@@ -7,12 +7,12 @@ Round trips take seconds instead of the minutes an issue comment costs. Code sti
 One binary is hub, token tool and client: `sommelier serve`, `sommelier token`, `sommelier send`, `sommelier tail`.
 
 ```
-  owner's PC                                   Cloudflare                 contributors
+  owner's PC                                   tunnel / proxy             contributors
  +------------------------------+                                       +------------------------+
  | orchestrator + subagents     |                                       | Linux box, agent A     |
  |   sommelier send / tail  ---+   |                                       |   sommelier tail / send   |
- |                          v   |      outbound tunnel      wss://      +-----------+------------+
- | sommelier serve 127.0.0.1:7300 <---- cloudflared <=====> hub.example.com <====+
+ |                          v   |      tunnel or proxy      wss://      +-----------+------------+
+ | sommelier serve 127.0.0.1:7300 <---- TLS proxy   <=====> hub.example.com <====+
  |   bus.jsonl   tokens.json    |                                       +-----------+------------+
  +------------------------------+                                       | Windows PC, agent B    |
                                                                         |   sommelier tail / send   |

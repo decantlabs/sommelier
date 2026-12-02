@@ -125,7 +125,7 @@ Start each in its own background shell. All need the settings of `env.sh` (at le
 | Loop | Script and start | What it does | If it dies |
 |------|------------------|--------------|------------|
 | Hub | `cd $SOMMELIER_DATA && ./bin/sommelier.exe serve --ui <ui folder>` (only on the machine that hosts the bus, `SOMMELIER_HUB_HOST=1`) | The bus itself. | The watchdog starts it again and reports `hub-restart`. |
-| Tunnel | `cloudflared tunnel run <name>` (`SOMMELIER_TUNNEL`) | Makes the hub reachable for guests. | The watchdog starts it again. |
+| Tunnel | the command in `SOMMELIER_TUNNEL_CMD`, for example `cloudflared tunnel run <name>` | Makes the hub reachable for guests. | The watchdog starts it again. |
 | Watchdog | `WATCHDOG_FOREVER=1 sh swarm/watchdog.sh` | Repairs locks, queues and markers, watches runs, landing and agents, runs the ledger, syncs the roster, sends polls, writes `watchdog.findings`. | Nothing restarts it. Check it in every round. |
 | Bus listener | `sh swarm/bus-listen.sh` | One open connection of the coordinator, writes lines that need it to `bus.inbox`. | The watchdog reports that no listener runs. |
 | Waker | `sh swarm/wake.sh` | Returns on a new finding, a new inbox line or the end of a game run, so the coordinator wakes. Start it again after each wake up. | The coordinator sleeps until its next own round. |

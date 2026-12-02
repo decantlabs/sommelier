@@ -28,7 +28,7 @@
 #   SOMMELIER_HUB_HOST  1 when the hub runs on this PC and the watchdog may start it   0
 #   SOMMELIER_LOCAL     the hub's local address, used when SOMMELIER_HUB_HOST=1     http://127.0.0.1:7300
 #   SOMMELIER_UI        the dashboard folder of the hub                          <this checkout>/bus/ui
-#   SOMMELIER_TUNNEL    name of a cloudflared tunnel the watchdog keeps up       none
+#   SOMMELIER_TUNNEL_CMD  tunnel command the watchdog keeps up, e.g. `cloudflared tunnel run hub` or `ngrok http 7300`   none
 #   SOMMELIER_BIN       the sommelier program bus-listen.sh runs                    $SOMMELIER_DATA/bin/sommelier.exe if it exists, else sommelier
 #   SOMMELIER_ROSTER    roster file of the orchestrator's own agent rows         $SOMMELIER_DATA/roster.tsv
 #   SOMMELIER_QUOTAS    quota return times, tab separated: who, what, gone, back, note   $SOMMELIER_DATA/quotas.tsv

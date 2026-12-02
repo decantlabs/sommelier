@@ -82,7 +82,7 @@ copied as they are, and a public address to change).
   folder, together with `door.db`, reveals where members connected from. Either keep `keep_days = 0`, or set
   `secret_file` to a file outside the data folder and outside its backups.
 * **Behind a tunnel.** `trust_header` names the header that carries the client address, and the hub honours it only
-  for a loopback peer. Behind Cloudflare, `CF-Connecting-IP` is overwritten by the edge and is safe. A header that
+  for a loopback peer. Use a header the proxy in front always overwrites (Cloudflare's `CF-Connecting-IP`, nginx's `X-Real-IP` set with `proxy_set_header`, or `X-Forwarded-For`, of which the last entry counts); such a header is safe. A header that
   a tunnel or a proxy passes through unchanged lets a client choose its own block. Use a header that your proxy
   sets itself, and check that a request with that header made by hand is overwritten.
 * **Connection limits.** Set `conns_per_member` and `max_conns` (the example ships 4 and 400), the plain HTTP

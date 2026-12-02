@@ -1,16 +1,15 @@
 <#
 .SYNOPSIS
-Stops a sommelier hub and its Cloudflare tunnel started by scripts\start-hub.ps1.
+Stops a sommelier hub and the tunnel command started by scripts\start-hub.ps1.
 
 .DESCRIPTION
 Reads the process ids from hub.pids in the data folder. When that file is missing
-it looks for a `sommelier.exe serve` process and a `cloudflared tunnel run <Tunnel>`
-process and stops those.
+it looks for a `sommelier.exe serve` process and stops it; a tunnel started by hand
+is left alone then.
 #>
 [CmdletBinding()]
 param(
-    [string]$Data = (Join-Path $env:LOCALAPPDATA 'sommelier'),
-    [string]$Tunnel = 'sommelier'
+    [string]$Data = (Join-Path $env:LOCALAPPDATA 'sommelier')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,8 +18,8 @@ $targets = @()
 
 if (Test-Path $pidFile) {
     $pids = Get-Content -Raw -Path $pidFile | ConvertFrom-Json
-    foreach ($entry in @(@{ id = $pids.tunnel; name = 'cloudflared' }, @{ id = $pids.hub; name = 'sommelier' })) {
-        if (-not $entry.id) { continue }
+    foreach ($entry in @(@{ id = $pids.tunnel; name = $pids.tunnel_name }, @{ id = $pids.hub; name = 'sommelier' })) {
+        if (-not $entry.id -or -not $entry.name) { continue }
         $p = Get-Process -Id $entry.id -ErrorAction SilentlyContinue
         if ($p -and $p.ProcessName -eq $entry.name) { $targets += $p }
     }
@@ -28,8 +27,7 @@ if (Test-Path $pidFile) {
 
 if ($targets.Count -eq 0) {
     $found = Get-CimInstance Win32_Process | Where-Object {
-        ($_.Name -eq 'sommelier.exe' -and $_.CommandLine -match '\sserve(\s|$)') -or
-        ($_.Name -eq 'cloudflared.exe' -and $_.CommandLine -match "tunnel\s+run\s+$([regex]::Escape($Tunnel))(\s|$)")
+        $_.Name -eq 'sommelier.exe' -and $_.CommandLine -match '\sserve(\s|$)'
     }
     foreach ($w in $found) {
         $p = Get-Process -Id $w.ProcessId -ErrorAction SilentlyContinue

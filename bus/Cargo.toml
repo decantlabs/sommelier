@@ -12,7 +12,7 @@ description = "Coordination bus for coding agents on several machines: a small W
 
 [features]
 default = ["tls"]
-# wss:// support for clients (a hub behind a Cloudflare tunnel is reached with wss://).
+# wss:// support for clients (a hub behind a tunnel or TLS proxy is reached with wss://).
 # The hub itself never terminates TLS.
 tls = ["tokio-tungstenite/rustls-tls-webpki-roots", "dep:rustls", "reqwest/rustls-tls"]
 
