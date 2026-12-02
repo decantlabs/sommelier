@@ -973,9 +973,16 @@ fn kill_process_tree(pid: u32) {
     }
     #[cfg(unix)]
     {
-        let _ = std::process::Command::new("kill")
-            .args(["-9", &format!("-{pid}")])
-            .output();
+        // The hook leads its own process group (see `launch`), so the group id is its pid. The shell's
+        // built-in `kill` is used because slim systems and container images often lack /bin/kill.
+        let _ = std::process::Command::new("sh")
+            .arg("-c")
+            .arg("kill -s KILL -- \"-$0\" 2>/dev/null || /bin/kill -s KILL -- \"-$0\"")
+            .arg(pid.to_string())
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
     }
     let _ = kill_pid(pid);
 }
