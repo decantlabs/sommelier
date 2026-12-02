@@ -22,6 +22,9 @@ usage:
   sommelier task cancel ID [--reason TEXT] [--json]
   sommelier task requeue ID [--reason TEXT] [--note TEXT] [--json]
   sommelier task import-board FILE [--dry-run] [--json]
+  sommelier task land ID --ref REF [--sha SHA] [--json]
+  `land` closes a task and records where the result lives (a branch name or a commit-ish), so an
+  orchestrator or a human landing work by hand can mark it done without hand-writing a task.add call.
 ";
 
 struct ParsedArgs {
@@ -200,6 +203,7 @@ pub async fn run(args: &[String]) -> Result<ExitCode, String> {
         "show" => cmd_show(rest).await,
         "cancel" => cmd_cancel(rest).await,
         "requeue" => cmd_requeue(rest).await,
+        "land" => cmd_land(rest).await,
         "import-board" => cmd_import_board(rest).await,
         "--help" | "-h" | "help" => {
             outln!("{USAGE}");
@@ -519,6 +523,59 @@ async fn cmd_cancel(raw: &[String]) -> Result<ExitCode, String> {
                 );
             } else {
                 outln!("ok task {id} cancelled");
+            }
+            Ok(exit::code(exit::OK))
+        }
+        Err(e) => {
+            if json_out {
+                outln!(
+                    "{}",
+                    json!({ "ok": false, "code": exit::REFUSED, "reason": e })
+                );
+            } else {
+                errln!("refused: {e}");
+            }
+            Ok(exit::code(exit::REFUSED))
+        }
+    }
+}
+
+async fn cmd_land(raw: &[String]) -> Result<ExitCode, String> {
+    let a = match ParsedArgs::parse(raw, &["ref", "sha", "url", "token", "token-file"], &["json"]) {
+        Ok(a) => a,
+        Err(e) => {
+            errln!("sommelier: {e}");
+            return Ok(exit::code(exit::WRONG_USAGE));
+        }
+    };
+    let Some(id) = a.pos.first() else {
+        errln!("sommelier: usage: sommelier task land ID --ref REF [--sha SHA] [--json]");
+        return Ok(exit::code(exit::WRONG_USAGE));
+    };
+    let Some(result_ref) = a.get("ref") else {
+        errln!("sommelier: usage: sommelier task land ID --ref REF [--sha SHA] [--json]");
+        return Ok(exit::code(exit::WRONG_USAGE));
+    };
+    let json_out = a.flag("json");
+    let opts = client_opts(&a)?;
+    let mut body = json!({
+        "id": id,
+        "upsert": true,
+        "state": "closed",
+        "result_ref": result_ref,
+    });
+    if let Some(sha) = a.get("sha") {
+        body["result_sha"] = json!(sha);
+    }
+    match call_op(&opts, "task.add", body).await {
+        Ok(reply) => {
+            if json_out {
+                outln!(
+                    "{}",
+                    json!({ "ok": true, "code": exit::OK, "id": id, "state": "closed", "result_ref": result_ref, "msg_id": reply["msg_id"] })
+                );
+            } else {
+                outln!("ok task {id} landed at {result_ref}");
             }
             Ok(exit::code(exit::OK))
         }

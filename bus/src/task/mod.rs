@@ -517,6 +517,9 @@ pub fn on_op(
                 ..TaskRow::default()
             });
             merge_task_fields(&mut row, body);
+            if row.state == "closed" && row.closed_at == 0 {
+                row.closed_at = now_sec;
+            }
             settle_feature(&mut row, body, &ctx.config().data_dir)?;
             let notes = settle_order_fields(&mut row, body, &risk::default_hold_paths())?;
             if !row.brief_sha256.is_empty()
