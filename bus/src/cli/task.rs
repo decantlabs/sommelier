@@ -541,7 +541,11 @@ async fn cmd_cancel(raw: &[String]) -> Result<ExitCode, String> {
 }
 
 async fn cmd_land(raw: &[String]) -> Result<ExitCode, String> {
-    let a = match ParsedArgs::parse(raw, &["ref", "sha", "url", "token", "token-file"], &["json"]) {
+    let a = match ParsedArgs::parse(
+        raw,
+        &["ref", "sha", "url", "token", "token-file"],
+        &["json"],
+    ) {
         Ok(a) => a,
         Err(e) => {
             errln!("sommelier: {e}");
@@ -560,7 +564,7 @@ async fn cmd_land(raw: &[String]) -> Result<ExitCode, String> {
     let opts = client_opts(&a)?;
     let mut body = json!({
         "id": id,
-        "upsert": true,
+        "existing": true,
         "state": "closed",
         "result_ref": result_ref,
     });

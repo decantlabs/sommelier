@@ -688,3 +688,46 @@ fn short_advertised_lease_expires_at_expires_at_even_when_heartbeat_is_recent() 
     assert_eq!(task.state, "ready");
     assert_eq!(task.attempt, 2);
 }
+
+#[test]
+fn land_with_existing_refuses_an_unknown_id_and_stamps_closed_at() {
+    let mut store = Store::open_in_memory().unwrap();
+    let mut next_id = 1u64;
+    let land =
+        json!({"id": "t-land", "existing": true, "state": "closed", "result_ref": "codex/t-land"});
+
+    let err = make_ctx_emit(
+        orch_caller(),
+        &mut store,
+        &mut next_id,
+        1_000_000,
+        "task.add",
+        &land,
+    )
+    .unwrap_err();
+    assert!(err.contains("not found"), "{err}");
+    assert!(query_task(store.connection(), "t-land").unwrap().is_none());
+
+    make_ctx_emit(
+        orch_caller(),
+        &mut store,
+        &mut next_id,
+        1_000_000,
+        "task.add",
+        &json!({"id": "t-land", "title": "land me", "kind": "fix", "scope": "src/a.rs", "done_when": "tests pass"}),
+    )
+    .unwrap();
+    make_ctx_emit(
+        orch_caller(),
+        &mut store,
+        &mut next_id,
+        2_000_000,
+        "task.add",
+        &land,
+    )
+    .unwrap();
+    let row = query_task(store.connection(), "t-land").unwrap().unwrap();
+    assert_eq!(row.state, "closed");
+    assert_eq!(row.result_ref, "codex/t-land");
+    assert_eq!(row.closed_at, 2_000);
+}

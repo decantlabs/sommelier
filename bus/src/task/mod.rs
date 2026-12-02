@@ -505,11 +505,18 @@ pub fn on_op(
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| "task.add requires `id`".to_owned())?;
             let upsert = bool_field(body, "upsert").unwrap_or(false);
-            if !upsert && query_task(ctx.store.connection(), &id)?.is_some() {
+            // `existing: true` updates a task that must already exist (used by `task land`), so a
+            // mistyped id is refused instead of creating a new task.
+            let existing = bool_field(body, "existing").unwrap_or(false);
+            let found = query_task(ctx.store.connection(), &id)?;
+            if existing && found.is_none() {
+                return Err(format!("task `{id}` not found"));
+            }
+            if !upsert && !existing && found.is_some() {
                 return Err(format!("task `{id}` already exists"));
             }
 
-            let mut row = query_task(ctx.store.connection(), &id)?.unwrap_or_else(|| TaskRow {
+            let mut row = found.unwrap_or_else(|| TaskRow {
                 id: id.clone(),
                 created_by: ctx.caller.name.clone(),
                 created_at: now_sec,
