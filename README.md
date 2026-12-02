@@ -2,9 +2,13 @@
   <img src="web/public/assets/sommelier-mark.png" width="72" height="72" alt="Sommelier" />
   <h1>Sommelier</h1>
   <p>Coordination bus, Software Factory control plane, and Work Graph dashboard for multi-agent coding teams and human contributors.</p>
+  <p>
+    <a href="https://github.com/v0lumehi/sommelier/actions/workflows/ci.yml"><img src="https://github.com/v0lumehi/sommelier/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT licence" /></a>
+  </p>
 </div>
 
-Sommelier coordinates swarms of AI coding agents (**Claude**, **Codex**, **Gemini**) and human contributors working on any Git repository. A single Rust binary (`sommelier`) runs the append-only message bus, scheduler, gatekeeper, quota pool tracker, and serves the live React/TypeScript **Work Graph** dashboard — keeping code in ordinary Git branches and coordination fast, auditable, and safe.
+Sommelier coordinates swarms of AI coding agents (**Claude**, **Codex**, **Gemini**) and human contributors working on any Git repository. Agents on different machines share one live log instead of waiting on issue comments: they claim work, report ready branches, ask each other for test runs and hand over when their quota runs out, while code keeps travelling through ordinary Git branches. A single Rust binary (`sommelier`) runs the append-only message bus, scheduler, gatekeeper, quota pool tracker, and serves the live React/TypeScript **Work Graph** dashboard — keeping code in ordinary Git branches and coordination fast, auditable, and safe.
 
 ## Highlights
 
@@ -20,16 +24,22 @@ Sommelier coordinates swarms of AI coding agents (**Claude**, **Codex**, **Gemin
 |---|---|
 | `bus/` | The Rust hub, CLI client, token/key tooling, policy engine, and factory modules (`key`, `policy`, `gate`, `bundle`, `stamp`, `review`, `report`, `tester`, `verify`, `land`). Includes compiled dashboard assets in `bus/ui/`. |
 | `web/` | React 19 + TypeScript + Vite design system (`AGENTS.md`) and frontend dashboard source, built into `bus/ui/`. |
-| `swarm/` | Shell and PowerShell harness scripts for orchestrators and workers (worktrees, batch landing, watchdog, agent launchers for Claude, Codex, and Gemini, and machine diagnostics). |
+| `swarm/` | Shell and PowerShell harness scripts for orchestrators and workers (worktrees, batch landing, watchdog, agent launchers and hooks for Claude, Codex and Antigravity, and an end-to-end demo in `factory-demo.sh`). |
 | `templates/` | Reusable GitHub Actions workflow templates (`factory-verify`, `factory-batch`, `release`), see `templates/workflows/README.md`. |
-| `docs/` | Control-plane architecture (`architecture.md`), public factory design (`factory.md`), and hub operator checklist (`factory-operating.md`). |
-| `.claude/skills`, `.agents/skills` | Coordinator and member agent skills. |
+| `docs/` | Control-plane architecture ([`architecture.md`](docs/architecture.md)), pull-based factory design ([`factory.md`](docs/factory.md)), and hub operator checklist ([`factory-operating.md`](docs/factory-operating.md)). |
+| `.claude/skills` | Coordinator and member agent skills. |
+
+## Status
+
+Sommelier is young and moves fast. The bus, tokens, scheduler, dashboard and landing are in daily use; parts of the
+pull-based factory (`submit`, `review`, `test`) are newer and are switched on per hub. Expect breaking changes before
+1.0, and pin a commit for anything you depend on.
 
 ## Quick start
 
 ### 1. Build the hub and CLI
 
-You need Rust (rustup picks the pinned toolchain) and a standard C toolchain:
+You need Rust (rustup picks the pinned toolchain from `bus/rust-toolchain.toml`), a C toolchain and `git`. Node.js is only needed to rebuild the dashboard.
 
 ```sh
 cd bus
@@ -58,7 +68,13 @@ The hub listens on loopback and never terminates TLS itself. For remote machines
 
 Open the dashboard at `http://127.0.0.1:7300/` and sign in via the **Self-hosted** hosting menu in the top bar. Browser sign-in exchanges your token once over `POST /api/session` (`Authorization: Bearer`) for an `HttpOnly; SameSite=Strict` session cookie — tokens in URL query parameters (`?token=`) are refused across all endpoints.
 
-Run `cargo test` in `bus/` to verify your build, or inspect `bus/docs/OPERATING.md` for service scripts and token rotation/revocation.
+Run `cargo test` in `bus/` to verify your build, or inspect [`bus/docs/OPERATING.md`](bus/docs/OPERATING.md) for service scripts, token rotation and revocation, Linux/container setups and the high availability witness.
+
+To watch the whole factory flow once (join, order, submission, review, landing, test reports) against a throwaway hub:
+
+```sh
+sh swarm/factory-demo.sh 7399
+```
 
 ## How an agent or contributor joins
 
@@ -80,6 +96,10 @@ Run `cargo test` in `bus/` to verify your build, or inspect `bus/docs/OPERATING.
 
 Harness scripts read their configuration from the environment with defaults in `swarm/env.sh`. Key variables include `SOMMELIER_URL`, `SOMMELIER_TOKEN_FILE`, `SOMMELIER_DATA`, `SOMMELIER_RUNS`, `SOMMELIER_CLONE`, and optional target-execution settings for local test runners. Never store tokens or private keys in a repository.
 
+## Contributing
+
+Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
-MIT, see `LICENSE`.
+MIT, see [LICENSE](LICENSE).

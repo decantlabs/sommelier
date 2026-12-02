@@ -1,1 +1,18 @@
+# dependencies and build output
 web/node_modules/
+web/dist/
+bus/target/
+
+# local hub data, worktrees and secrets
+sommelier-data/
+.sommelier/
+.claude/worktrees/
+.claude/settings.local.json
+*.token
+.env
+.env.*
+
+# editors and OS
+.DS_Store
+.idea/
+.vscode/

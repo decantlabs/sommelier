@@ -2,6 +2,12 @@
   "name": "sommelier-web",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/v0lumehi/sommelier.git",
+    "directory": "web"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

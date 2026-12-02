@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bus
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bus
+      - name: Git identity for tests that commit
+        run: |
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked --no-fail-fast
+
+  web:
+    name: Dashboard (typecheck, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Committed bus/ui matches the source
+        working-directory: .
+        run: git diff --exit-code --stat -- bus/ui || { echo "bus/ui is out of date: run 'npm run build' in web/ and commit bus/ui"; exit 1; }
+
+  scripts:
+    name: Harness scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: for f in swarm/*.sh bus/scripts/*.sh; do sh -n "$f"; done
+      - name: Lander tests
+        run: |
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+          sh swarm/lander-test.sh
