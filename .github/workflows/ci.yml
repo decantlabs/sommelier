@@ -48,7 +48,11 @@ jobs:
       - run: npm run build
       - name: Committed bus/ui matches the source
         working-directory: .
-        run: git diff --exit-code --stat -- bus/ui || { echo "bus/ui is out of date: run 'npm run build' in web/ and commit bus/ui"; exit 1; }
+        run: |
+          if ! git diff --exit-code --stat -- bus/ui; then
+            echo "bus/ui is out of date, run 'npm run build' in web/ and commit bus/ui"
+            exit 1
+          fi
 
   scripts:
     name: Harness scripts
