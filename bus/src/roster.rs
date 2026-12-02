@@ -41,6 +41,13 @@ pub struct Agent {
     /// Host machine name reported by the local supervisor or launcher wrapper, if any.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub machine: String,
+    /// How often the agent checks the hub, in seconds (`every:SECS`, 30..=3600).
+    /// The dashboard shows when the next check is due; the row turns stale only after 2.5 missed checks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every: Option<u32>,
+    /// A display name the agent chose for itself (`name:TEXT`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     #[serde(skip)]
     pub ts_ms: u64,
 }
@@ -93,6 +100,8 @@ impl Roster {
             supervised: false,
             pid: None,
             machine: String::new(),
+            every: None,
+            name: String::new(),
             ts_ms: crate::time::parse_ms(&m.ts).unwrap_or_else(crate::time::now_ms),
         };
         for r in &m.refs {
@@ -112,6 +121,12 @@ impl Roster {
                 e.supervised = true;
             } else if let Some(v) = r.strip_prefix("host:").or_else(|| r.strip_prefix("machine:")) {
                 e.machine = v.into();
+            } else if let Some(v) = r.strip_prefix("every:")
+                && let Ok(n) = v.trim_end_matches('s').parse::<u32>()
+            {
+                e.every = Some(n.clamp(30, 3600));
+            } else if let Some(v) = r.strip_prefix("name:") {
+                e.name = v.chars().filter(|c| !c.is_control()).take(40).collect();
             }
         }
         if let Some(prev) = self.map.get(&key)
@@ -135,7 +150,8 @@ impl Roster {
             .filter(|a| owner.is_none_or(|o| a.owner == o))
             .filter(|a| now_ms.saturating_sub(a.ts_ms) <= DROP_MS)
             .map(|a| Agent {
-                stale: now_ms.saturating_sub(a.ts_ms) > STALE_MS,
+                stale: now_ms.saturating_sub(a.ts_ms)
+                    > STALE_MS.max(a.every.map_or(0, |e| u64::from(e) * 2500)),
                 ..a.clone()
             })
             .collect()

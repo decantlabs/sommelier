@@ -561,6 +561,8 @@ mod tests {
             supervised: false,
             pid: None,
             machine: String::new(),
+            every: None,
+            name: String::new(),
             ts_ms: 1_000_000,
         };
         assert!(!is_supervised_row(&manual, None));
