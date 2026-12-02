@@ -290,27 +290,6 @@ pub fn scopes_overlap(a: &str, b: &str) -> bool {
     false
 }
 
-#[cfg(test)]
-mod scope_tests {
-    use super::scopes_overlap;
-
-    #[test]
-    fn placeholders_lock_nothing() {
-        assert!(!scopes_overlap("see brief", "see brief"));
-        assert!(!scopes_overlap("unscoped", "crates/pkg-a"));
-        assert!(!scopes_overlap("see brief, -", "see brief"));
-    }
-
-    #[test]
-    fn prefixes_match_only_at_a_boundary() {
-        assert!(!scopes_overlap("pkg-a", "pkg-a-extra"));
-        assert!(scopes_overlap("pkg-a", "pkg-a/src/lib.rs"));
-        assert!(scopes_overlap("crates/pkg-a/", "crates/pkg-a/src"));
-        assert!(scopes_overlap("pkg-a*", "pkg-a-extra"));
-        assert!(scopes_overlap("pkg-b live", "pkg-b live"));
-        assert!(scopes_overlap("a, pkg-b", "pkg-b:renderer"));
-    }
-}
 
 /// Checks whether a task has all required fields to enter `ready` (section 3, 4.1).
 pub fn has_required_fields(task: &TaskRow) -> bool {
@@ -432,4 +411,26 @@ pub fn normalize_checkpoint_note(note: &str) -> Result<String, String> {
         ));
     }
     Ok(trimmed.to_owned())
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::scopes_overlap;
+
+    #[test]
+    fn placeholders_lock_nothing() {
+        assert!(!scopes_overlap("see brief", "see brief"));
+        assert!(!scopes_overlap("unscoped", "crates/pkg-a"));
+        assert!(!scopes_overlap("see brief, -", "see brief"));
+    }
+
+    #[test]
+    fn prefixes_match_only_at_a_boundary() {
+        assert!(!scopes_overlap("pkg-a", "pkg-a-extra"));
+        assert!(scopes_overlap("pkg-a", "pkg-a/src/lib.rs"));
+        assert!(scopes_overlap("crates/pkg-a/", "crates/pkg-a/src"));
+        assert!(scopes_overlap("pkg-a*", "pkg-a-extra"));
+        assert!(scopes_overlap("pkg-b live", "pkg-b live"));
+        assert!(scopes_overlap("a, pkg-b", "pkg-b:renderer"));
+    }
 }

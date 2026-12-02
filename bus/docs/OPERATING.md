@@ -162,8 +162,8 @@ TLS terminates.
 
 * Data folder: `$SOMMELIER_DATA`, else `$XDG_DATA_HOME/sommelier` or `~/.local/share/sommelier`
   (see the `--data` row in [Hub settings](#hub-settings)).
-* Build the same way: `cargo build --release`. There is no `.exe`; the binary is
-  `target/release/sommelier`.
+* Build the same way, in `bus/`: `cargo build --release`. There is no `.exe`; the binary is
+  `bus/target/release/sommelier`.
 * Running under systemd, as a plain process:
 
   ```ini
@@ -197,7 +197,7 @@ TLS terminates.
   FROM debian:stable-slim
   RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
       && rm -rf /var/lib/apt/lists/*
-  COPY --from=build /src/target/release/sommelier /usr/local/bin/sommelier
+  COPY --from=build /src/bus/target/release/sommelier /usr/local/bin/sommelier
   COPY bus/ui/ /usr/share/sommelier/ui/
   VOLUME /data
   USER 65534:65534
