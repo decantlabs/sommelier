@@ -123,10 +123,17 @@
 
 .loop-stages {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stage-count, 5), minmax(0, 1fr));
   list-style: none;
   padding: 0;
   margin: var(--space-6) 0 var(--space-5);
+}
+
+.loop-mode-note {
+  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  text-align: center;
 }
 
 .loop-stages li {

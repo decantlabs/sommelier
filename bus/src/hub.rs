@@ -8,7 +8,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -81,6 +81,10 @@ pub struct HubConfig {
     pub test: crate::report::ops::TestConfig,
     /// The front door, see `door`.
     pub door: crate::door::DoorConfig,
+    /// Project repository label (`owner/repo` or `host/path`) shown in the dashboard header.
+    pub repository: Option<String>,
+    /// Browsable HTTPS/HTTP URL for [`Self::repository`].
+    pub repository_url: Option<String>,
     /// Bind each member token to the network block (the /24 of IPv4, /48 of IPv6) its holder first
     /// connects from. A shared invite then works from only one place; a second place is refused
     /// until the owner clears `bindings.json` in the data folder for that member. Off by default
@@ -111,9 +115,112 @@ impl HubConfig {
             stamp: Default::default(),
             test: Default::default(),
             door: Default::default(),
+            repository: None,
+            repository_url: None,
             bind_tokens: false,
         }
     }
+}
+
+fn is_safe_repo_segment(seg: &str) -> bool {
+    !seg.is_empty()
+        && seg != "."
+        && seg != ".."
+        && seg
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
+fn is_valid_repo_path(path: &str) -> bool {
+    let mut parts = path.split('/');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    is_safe_repo_segment(first) && parts.clone().next().is_some() && parts.all(is_safe_repo_segment)
+}
+
+fn label_for_host_path(host: &str, path: &str) -> String {
+    if host.eq_ignore_ascii_case("github.com") {
+        path.to_string()
+    } else {
+        format!("{host}/{path}")
+    }
+}
+
+/// Normalizes a repository slug (`owner/name`) or remote URL (`https://...`, `http://...`,
+/// `git@host:owner/name`, `ssh://git@host/owner/name`) into `(display_label, https_url)`.
+/// Rejects empty strings, embedded whitespace, or unsafe URL schemes.
+pub fn normalize_repository(raw: &str) -> Option<(String, Option<String>)> {
+    let s = raw.trim().trim_end_matches('/');
+    if s.is_empty() || s.chars().any(char::is_whitespace) {
+        return None;
+    }
+
+    if let Some((scheme, rest)) = s.split_once("://") {
+        let scheme_lower = scheme.to_ascii_lowercase();
+        let rest_clean = rest.trim_end_matches('/').trim_end_matches(".git");
+        let (host_part, path) = rest_clean.split_once('/')?;
+        let host_port = host_part.rsplit_once('@').map_or(host_part, |(_, h)| h);
+        let host = host_port.split_once(':').map_or(host_port, |(h, _)| h);
+        if host.is_empty()
+            || !host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+            || !is_valid_repo_path(path)
+        {
+            return None;
+        }
+        match scheme_lower.as_str() {
+            "https" | "http" => {
+                let url = format!("{scheme_lower}://{host_port}/{path}");
+                Some((label_for_host_path(host, path), Some(url)))
+            }
+            "ssh" => {
+                let url = format!("https://{host}/{path}");
+                Some((label_for_host_path(host, path), Some(url)))
+            }
+            _ => None,
+        }
+    } else if let Some((user_host, path_raw)) = s.split_once(':') {
+        // SCP-style git remote: `git@github.com:owner/repo.git`
+        let (_, host) = user_host.split_once('@')?;
+        let path = path_raw.trim_end_matches('/').trim_end_matches(".git");
+        if host.is_empty()
+            || !host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+            || !is_valid_repo_path(path)
+        {
+            return None;
+        }
+        let url = format!("https://{host}/{path}");
+        Some((label_for_host_path(host, path), Some(url)))
+    } else {
+        // Slug form: `owner/repo`
+        let slug = s.trim_end_matches(".git");
+        let (owner, repo) = slug.split_once('/')?;
+        if !is_safe_repo_segment(owner) || !is_safe_repo_segment(repo) {
+            return None;
+        }
+        let label = format!("{owner}/{repo}");
+        let url = format!("https://github.com/{label}");
+        Some((label, Some(url)))
+    }
+}
+
+/// Inspects `git remote get-url origin` in `dir` and returns a normalized repository label and URL.
+pub fn detect_git_repository(dir: &Path) -> Option<(String, Option<String>)> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["remote", "get-url", "origin"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8(out.stdout).ok()?;
+    normalize_repository(&text)
 }
 
 /// A stored message with its JSON line, shared by all subscribers.
@@ -1483,11 +1590,29 @@ impl Hub {
             .iter()
             .filter_map(|e| serde_json::to_value(&e.msg).ok())
             .collect();
+        let mut hub_obj = json!({
+            "id": last_id,
+            "now": rfc3339(now),
+            "as_of": now / 1000,
+            "version": env!("CARGO_PKG_VERSION"),
+            "factory": {
+                "intake": crate::factory::part_on(&self.cfg, crate::factory::Part::Intake),
+                "verify": crate::factory::part_on(&self.cfg, crate::factory::Part::Verify),
+                "review": crate::factory::part_on(&self.cfg, crate::factory::Part::Review),
+                "test": crate::factory::part_on(&self.cfg, crate::factory::Part::Test),
+                "features": crate::feature::registry::is_on(&self.cfg.data_dir),
+            }
+        });
+        if let Some(map) = hub_obj.as_object_mut() {
+            if let Some(repo) = &self.cfg.repository {
+                map.insert("repository".into(), json!(repo));
+            }
+            if let Some(url) = &self.cfg.repository_url {
+                map.insert("repository_url".into(), json!(url));
+            }
+        }
         let mut root = Map::new();
-        root.insert(
-            "hub".into(),
-            json!({"id": last_id, "now": rfc3339(now), "as_of": now / 1000}),
-        );
+        root.insert("hub".into(), hub_obj);
         root.insert("as_of".into(), json!(now / 1000));
         root.insert("members".into(), json!(members));
         root.insert(
@@ -2212,5 +2337,59 @@ mod tests {
         let ip_b: std::net::IpAddr = "198.51.100.9".parse().unwrap();
         assert!(hub.bind_check(&member, &tok, ip_a).is_ok());
         assert!(hub.bind_check(&member, &tok, ip_b).is_ok());
+    }
+
+    #[test]
+    fn normalize_repository_handles_slugs_urls_and_rejects_unsafe_schemes() {
+        assert_eq!(
+            normalize_repository("v0lumehi/nxkit"),
+            Some((
+                "v0lumehi/nxkit".into(),
+                Some("https://github.com/v0lumehi/nxkit".into())
+            ))
+        );
+        assert_eq!(
+            normalize_repository("https://github.com/v0lumehi/nxkit.git/"),
+            Some((
+                "v0lumehi/nxkit".into(),
+                Some("https://github.com/v0lumehi/nxkit".into())
+            ))
+        );
+        assert_eq!(
+            normalize_repository("git@github.com:v0lumehi/nxkit.git"),
+            Some((
+                "v0lumehi/nxkit".into(),
+                Some("https://github.com/v0lumehi/nxkit".into())
+            ))
+        );
+        assert_eq!(
+            normalize_repository("ssh://git@gitlab.example.org/group/proj.git"),
+            Some((
+                "gitlab.example.org/group/proj".into(),
+                Some("https://gitlab.example.org/group/proj".into())
+            ))
+        );
+        assert_eq!(normalize_repository("javascript:alert(1)"), None);
+        assert_eq!(normalize_repository(""), None);
+        assert_eq!(normalize_repository("no-slash"), None);
+    }
+
+    #[tokio::test]
+    async fn snapshot_exposes_version_factory_and_repository() {
+        let data = tempfile::tempdir().unwrap();
+        let mut cfg = HubConfig::new(data.path());
+        cfg.repository = Some("v0lumehi/nxkit".into());
+        cfg.repository_url = Some("https://github.com/v0lumehi/nxkit".into());
+        let hub = Hub::open(cfg).unwrap();
+        let snap = hub.snapshot().await;
+        assert_eq!(snap["hub"]["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(snap["hub"]["repository"], "v0lumehi/nxkit");
+        assert_eq!(
+            snap["hub"]["repository_url"],
+            "https://github.com/v0lumehi/nxkit"
+        );
+        assert_eq!(snap["hub"]["factory"]["intake"], false);
+        assert_eq!(snap["hub"]["factory"]["verify"], false);
+        assert_eq!(snap["hub"]["factory"]["review"], false);
     }
 }

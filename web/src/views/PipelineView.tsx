@@ -8,6 +8,7 @@ import {
   Copy,
   GitBranch,
   GitCommit,
+  Info,
   Scales,
   ShieldCheck,
   Stack,
@@ -15,7 +16,14 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { formatBatchLabel, splitRefName } from "../api/format";
-import type { BatchItem, LandingItem, ReviewItem, SubmissionItem } from "../api/types";
+import type {
+  BatchItem,
+  DataSourceMode,
+  FactoryCapabilities,
+  LandingItem,
+  ReviewItem,
+  SubmissionItem,
+} from "../api/types";
 import {
   Button,
   CodeChip,
@@ -89,6 +97,8 @@ export default function PipelineView({
   reviews,
   landing,
   batches,
+  factory,
+  source,
   initialTaskFilter,
   onClearTaskFilter,
   onOpenTask,
@@ -98,11 +108,21 @@ export default function PipelineView({
   reviews: ReviewItem[];
   landing: LandingItem[];
   batches: BatchItem[];
+  factory?: FactoryCapabilities;
+  source?: DataSourceMode;
   initialTaskFilter: string | null;
   onClearTaskFilter: () => void;
   onOpenTask: (taskId: string) => void;
   onMessages: (topic: string) => void;
 }) {
+  const pipelineEnabled =
+    source === "demo"
+      ? true
+      : factory !== undefined
+        ? Boolean(factory.intake || factory.verify || factory.review)
+        : submissions.length > 0 || reviews.length > 0 || landing.length > 0;
+  const showDisabledNotice =
+    !pipelineEnabled && submissions.length === 0 && reviews.length === 0 && landing.length === 0;
   const [section, setSection] = useState<PipelineSection>(() =>
     initialSectionFor(submissions, reviews, landing, initialTaskFilter),
   );
@@ -228,6 +248,21 @@ export default function PipelineView({
         />
       </div>
 
+      {showDisabledNotice && (
+        <div className="pl-notice" role="status">
+          <Info size={16} aria-hidden="true" />
+          <div>
+            <strong>Bundle pipeline is not enabled on this hub</strong>
+            <p>
+              This hub coordinates work in control-plane mode (direct Git branches and tasks). Signed bundle
+              intake, static gates, clean CI verification, and assigned reviews only populate here when
+              started with <code>sommelier serve --factory factory.toml</code> (with <code>[intake]</code>,{" "}
+              <code>[verify]</code>, or <code>[review]</code> enabled).
+            </p>
+          </div>
+        </div>
+      )}
+
       {section === "submissions" && (
         <div className="pl-stage-strip" role="group" aria-label="Filter by delivery stage">
           {deliveryStages.map(({ label, description, icon: Icon, states }, index) => {
@@ -314,7 +349,7 @@ export default function PipelineView({
         </div>
       )}
 
-      {section === "submissions" && (
+      {section === "submissions" && !showDisabledNotice && (
         <FilterBar ariaLabel="Submission filters">
           <FilterField label="State">
             <select
@@ -418,11 +453,13 @@ export default function PipelineView({
             (visibleSubmissions.length === 0 ? (
               <div className="pl-empty">
                 <ShieldCheck size={24} />
-                <strong>No active submissions</strong>
+                <strong>{showDisabledNotice ? "Intake & gates are off" : "No active submissions"}</strong>
                 <p>
-                  {landing.length > 0
-                    ? `No bundles are waiting in intake right now. ${landing.length} changes are recorded in Landing.`
-                    : "Bundles uploaded by contributors appear here for gate, verify, and review checks."}
+                  {showDisabledNotice
+                    ? "Enable [intake] in factory.toml and submit bundles with `sommelier submit` to run static gates and verification here."
+                    : landing.length > 0
+                      ? `No bundles are waiting in intake right now. ${landing.length} changes are recorded in Landing.`
+                      : "Bundles uploaded by contributors appear here for gate, verify, and review checks."}
                 </p>
                 {landing.length > 0 && (
                   <Button variant="secondary" size="sm" onClick={() => setSection("landing")}>
@@ -479,8 +516,12 @@ export default function PipelineView({
             (reviews.length === 0 ? (
               <div className="pl-empty">
                 <Scales size={24} />
-                <strong>No active review assignments</strong>
-                <p>Independent reviewer and audit verdicts appear here once submissions enter review.</p>
+                <strong>{showDisabledNotice ? "Assigned reviews are off" : "No active review assignments"}</strong>
+                <p>
+                  {showDisabledNotice
+                    ? "Enable [review] in factory.toml to route gated submissions to independent reviewers."
+                    : "Independent reviewer and audit verdicts appear here once submissions enter review."}
+                </p>
               </div>
             ) : (
               <ol className="pl-rows">
@@ -534,7 +575,9 @@ export default function PipelineView({
                 <strong>{landing.length === 0 ? "Landing queue is empty" : "No matching commits"}</strong>
                 <p>
                   {landing.length === 0
-                    ? "Verified branches queued for batch landing appear here."
+                    ? showDisabledNotice
+                      ? "No batches have been enqueued through `sommelier land enqueue` on this hub."
+                      : "Verified branches queued for batch landing appear here."
                     : "Try clearing the search query or state filter."}
                 </p>
               </div>

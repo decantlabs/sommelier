@@ -24,7 +24,7 @@ details for one command: sommelier help <command>  or  sommelier <command> --hel
 HUB OWNER
   sommelier serve [--listen 127.0.0.1:7300] [--data DIR] [--rate 2] [--burst 30]
                [--policy PATH] [--claim-ttl MINUTES] [--max-body BYTES] [--kind-limit KIND=CHARS] [--quiet]
-               [--join on|off] [--join-pow-bits N] [--factory FILE] [--bind-tokens]
+               [--join on|off] [--join-pow-bits N] [--factory FILE] [--repo OWNER/NAME|URL] [--bind-tokens]
   sommelier token add NAME [--role member|orchestrator|observer] [--data DIR]
   sommelier token rotate NAME [--data DIR]
   sommelier token revoke NAME [--data DIR]
@@ -278,6 +278,7 @@ async fn cmd_serve(raw: &[String]) -> Result<(), String> {
             "join",
             "join-pow-bits",
             "factory",
+            "repo",
         ],
         &["quiet", "no-ui", "bind-tokens"],
     )?;
@@ -312,6 +313,25 @@ async fn cmd_serve(raw: &[String]) -> Result<(), String> {
         let applied = sommelier::factory::apply(&mut cfg, &file, &rules, switch_table)
             .map_err(|e| format!("--factory {path}: {e}"))?;
         factory_line = Some(applied.line());
+    }
+    let repo_override = a.get("repo").map(str::to_owned).or_else(|| {
+        std::env::var("SOMMELIER_REPO")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+    });
+    if let Some(raw_repo) = repo_override {
+        let (label, url) = sommelier::hub::normalize_repository(&raw_repo).ok_or_else(|| {
+            format!("--repo `{raw_repo}` must be `owner/name` or an http(s)/ssh git URL")
+        })?;
+        cfg.repository = Some(label);
+        cfg.repository_url = url;
+    } else if cfg.repository.is_none()
+        && let Some((label, url)) = std::env::current_dir()
+            .ok()
+            .and_then(|d| sommelier::hub::detect_git_repository(&d))
+    {
+        cfg.repository = Some(label);
+        cfg.repository_url = url;
     }
     match a.get("join") {
         None => {}
@@ -1081,6 +1101,8 @@ fn sub_help(cmd: &str) -> Option<String> {
   --join on|off       let people without a token join with a key (`sommelier join`), default off
   --join-pow-bits N   proof of work a join must solve, default 20 (seconds of CPU), at most 40
   --factory FILE      local settings of the public factory (swarm/factory.example.toml), default: all parts off
+  --repo REPO         project repository (owner/name or git URL) shown in the dashboard header
+                      (env SOMMELIER_REPO, else [project].repository / git origin)
   --quiet             do not print connects and disconnects
   --ui DIR            dashboard files served over plain HTTP on the same port, default:
                       a ui folder next to the executable or two levels up from it

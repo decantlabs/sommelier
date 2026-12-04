@@ -191,7 +191,7 @@
   object-fit: contain;
 }
 
-.provider-mark[data-provider="Codex"] {
+.provider-mark[data-mono="true"] {
   filter: brightness(0) invert(0.94);
 }
 
@@ -438,6 +438,19 @@
   letter-spacing: var(--tracking-card);
 }
 
+.ui-inspector-docked-body .ui-btn-link {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.ui-inspector-docked-body .ui-btn-link svg {
+  flex: none;
+}
+
 .ui-inspector-docked-body .ui-dl {
   font-size: var(--text-sm);
   gap: 8px;
@@ -554,6 +567,8 @@
   font-family: var(--font-mono);
   color: var(--color-text-id);
   font-size: var(--text-xs);
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -576,10 +591,20 @@
 .task-node-blocker {
   display: inline-flex;
   gap: 6px;
-  align-items: center;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--text-xs);
   color: var(--color-warning);
   font-weight: 550;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.task-node-blocker svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .task-node-footer {

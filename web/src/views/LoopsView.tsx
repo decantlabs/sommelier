@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { ArrowCounterClockwise, ArrowRight, Circle, Code, EyeSlash, GitCommit, Pulse } from "@phosphor-icons/react";
-import type { SubmissionItem, WorkAttempt, WorkTask } from "../api/types";
+import type { DataSourceMode, FactoryCapabilities, SubmissionItem, WorkAttempt, WorkTask } from "../api/types";
 import { Button, CodeChip, DefinitionList, FilterBar, FilterField, FilterToggle, InspectorPanel, StatusLabel, taskStateTone } from "../components";
 import { deliveryStages, stageStateIcons, stageStateLabels, stageStatuses, type StageStatus } from "./PipelineView";
 import "./loops.css";
@@ -34,15 +34,88 @@ function describeLoop(task: WorkTask, submission?: SubmissionItem): Pick<Loop, "
   return { state: "Waiting", reason: "Ready for dispatch to an available worker." };
 }
 
-function LoopTrace({ loop }: { loop: Loop }) {
+function LoopTrace({ loop, pipelineEnabled }: { loop: Loop; pipelineEnabled: boolean }) {
   const { task, submission } = loop;
+  if (!pipelineEnabled && !submission) {
+    const queued: StageStatus =
+      task.state === "Draft" || task.state === "Cancelled"
+        ? "idle"
+        : task.state === "Ready" || task.state === "Offered"
+          ? "active"
+          : "pass";
+    const work: StageStatus =
+      task.state === "Stuck"
+        ? "fail"
+        : ["Delivered", "Landing", "Closed"].includes(task.state)
+          ? "pass"
+          : ["Running", "Leased"].includes(task.state)
+            ? "active"
+            : "idle";
+    const done: StageStatus =
+      task.state === "Closed"
+        ? "pass"
+        : task.state === "Cancelled"
+          ? "fail"
+          : task.state === "Delivered" || task.state === "Landing"
+            ? "active"
+            : "idle";
+
+    const stages: { label: string; state: StageStatus; detail: string }[] = [
+      {
+        label: "Queued",
+        state: queued,
+        detail:
+          queued === "active"
+            ? task.state === "Offered"
+              ? "Offered"
+              : "Ready for dispatch"
+            : stageStateLabels[queued],
+      },
+      { label: "Work", state: work, detail: stageStateLabels[work] },
+      {
+        label: "Complete",
+        state: done,
+        detail: task.state === "Cancelled" ? "Cancelled" : stageStateLabels[done],
+      },
+    ];
+
+    return (
+      <>
+        <ol
+          className="loop-stages"
+          style={{ "--stage-count": stages.length } as CSSProperties}
+          aria-label="Control-plane task stages"
+        >
+          {stages.map(({ label, state, detail }) => {
+            const Icon = stageStateIcons[state] ?? Circle;
+            return (
+              <li key={label} data-stage={state} aria-current={state === "active" ? "step" : undefined}>
+                <span className="loop-stage-mark"><Icon size={18} aria-hidden="true" /></span>
+                <strong>{label}</strong>
+                <small>{detail}</small>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="loop-mode-note">
+          Control-plane lifecycle · Static gates and bundle verification are not enabled on this hub.
+        </p>
+      </>
+    );
+  }
+
   const work: StageStatus = task.state === "Stuck" ? "fail"
     : submission || ["Delivered", "Landing", "Closed"].includes(task.state) ? "pass"
     : ["Running", "Leased"].includes(task.state) ? "active" : "idle";
   const following: StageStatus[] = submission ? stageStatuses(submission) : ["idle", "idle", "idle", "idle"];
+  const stages = [{ label: "Work" }, ...deliveryStages];
   return (
-    <ol className="loop-stages" aria-label="Observed delivery stages">
-      {[{ label: "Work" }, ...deliveryStages].map(({ label }, index) => {
+    <ol
+      className="loop-stages"
+      style={{ "--stage-count": stages.length } as CSSProperties}
+      aria-label="Observed delivery stages"
+    >
+      {stages.map(({ label }, index) => {
         const state = [work, ...following][index];
         const Icon = stageStateIcons[state] ?? Circle;
         return (
@@ -57,14 +130,22 @@ function LoopTrace({ loop }: { loop: Loop }) {
   );
 }
 
-export default function LoopsView({ tasks, submissions, attempts, initialTaskId, onTask, onPipeline }: {
+export default function LoopsView({ tasks, submissions, attempts, factory, source, initialTaskId, onTask, onPipeline }: {
   tasks: WorkTask[];
   submissions: SubmissionItem[];
   attempts: WorkAttempt[];
+  factory?: FactoryCapabilities;
+  source?: DataSourceMode;
   initialTaskId: string | null;
   onTask: (id: string) => void;
   onPipeline: (id: string) => void;
 }) {
+  const pipelineEnabled =
+    source === "demo"
+      ? true
+      : factory !== undefined
+        ? Boolean(factory.intake || factory.verify || factory.review)
+        : submissions.length > 0;
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [hideStopped, setHideStopped] = useState(false);
@@ -193,7 +274,7 @@ export default function LoopsView({ tasks, submissions, attempts, initialTaskId,
               </div>
               <h2>{active.task.title}</h2>
               <p>{active.reason}</p>
-              <LoopTrace loop={active} />
+              <LoopTrace loop={active} pipelineEnabled={pipelineEnabled} />
               {isRetry && (
                 <p className="loop-feedback">
                   <ArrowCounterClockwise size={18} aria-hidden="true" />{" "}

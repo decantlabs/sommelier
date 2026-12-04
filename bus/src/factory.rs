@@ -19,6 +19,7 @@ use crate::stamp::TierRules;
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FactoryFile {
+    pub project: ProjectFile,
     pub join: JoinFile,
     pub intake: IntakeFile,
     pub verify: VerifyFile,
@@ -27,6 +28,14 @@ pub struct FactoryFile {
     pub test: TestFile,
     pub door: DoorFile,
     pub features: FeaturesFile,
+}
+
+/// `[project]`: display metadata for the project repository this hub coordinates.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProjectFile {
+    /// Repository slug (`owner/name`) or remote URL (`https://...`, `git@...`).
+    pub repository: Option<String>,
 }
 
 /// `[join]`: whether new keys may join. The proof of work comes from the policy.
@@ -433,6 +442,36 @@ pub fn apply(
         }
         None => crate::feature::registry::clear(&cfg.data_dir),
     }
+
+    // project repository: explicit [project].repository, else [verify].repository, else git origin of reference_repo.
+    let resolved_repo = if let Some(raw) = file
+        .project
+        .repository
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(crate::hub::normalize_repository(raw).ok_or_else(|| {
+            format!("[project] repository `{raw}` must be `owner/name` or an http(s)/ssh git URL")
+        })?)
+    } else if let Some(raw) = file
+        .verify
+        .repository
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        crate::hub::normalize_repository(raw)
+    } else {
+        file.intake
+            .reference_repo
+            .as_deref()
+            .and_then(crate::hub::detect_git_repository)
+    };
+    if let Some((label, url)) = resolved_repo {
+        cfg.repository = Some(label);
+        cfg.repository_url = url;
+    }
     Ok(out)
 }
 
@@ -688,5 +727,46 @@ fiel = \"x\"
             .is_err()
         );
         crate::feature::registry::clear(&data);
+    }
+
+    #[test]
+    fn project_repository_prefers_project_table_then_verify_fallback() {
+        let mut cfg = HubConfig::new("unused");
+        let file = parse(
+            r#"
+            [verify]
+            enabled = true
+            repository = "o/from-verify"
+            public_address = "https://hub.example"
+            "#,
+        )
+        .unwrap();
+        apply(&mut cfg, &file, &defaults(), false).unwrap();
+        assert_eq!(cfg.repository.as_deref(), Some("o/from-verify"));
+        assert_eq!(
+            cfg.repository_url.as_deref(),
+            Some("https://github.com/o/from-verify")
+        );
+
+        let override_file = parse(
+            r#"
+            [project]
+            repository = "v0lumehi/nxkit"
+            [verify]
+            enabled = true
+            repository = "o/from-verify"
+            public_address = "https://hub.example"
+            "#,
+        )
+        .unwrap();
+        apply(&mut cfg, &override_file, &defaults(), false).unwrap();
+        assert_eq!(cfg.repository.as_deref(), Some("v0lumehi/nxkit"));
+        assert_eq!(
+            cfg.repository_url.as_deref(),
+            Some("https://github.com/v0lumehi/nxkit")
+        );
+
+        let bad = parse("[project]\nrepository = \"javascript:alert(1)\"\n").unwrap();
+        assert!(apply(&mut cfg, &bad, &defaults(), false).is_err());
     }
 }

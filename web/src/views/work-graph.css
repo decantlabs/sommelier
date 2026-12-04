@@ -162,6 +162,20 @@
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.graph-inspector-callout .ui-btn-link {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.graph-inspector-callout .ui-btn-link svg {
+  flex: none;
 }
 
 .graph-inspector-done {
@@ -169,6 +183,7 @@
   font-size: var(--text-md);
   line-height: 1.5;
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .graph-inspector-scope {
@@ -422,6 +437,13 @@
   color: var(--color-text-activity);
   text-align: left;
   overflow: hidden;
+}
+
+.activity-bar .ui-status-chip,
+.activity-event-row .ui-status-chip {
+  padding: 3.5px 8px;
+  justify-content: center;
+  flex: none;
 }
 
 .activity-latest i {

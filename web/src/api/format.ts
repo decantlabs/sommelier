@@ -38,10 +38,24 @@ export function formatDuration(totalSeconds: number): string {
   return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
 }
 
-/** Replaces raw second counts like "39861 s" or "600s" in alert text with human-readable durations. */
+/** Replaces raw Unix epoch timestamps after keywords (`seen`, `since`, `at`, `ts=`) with readable dates. */
+export function humanizeTimestamps(text: string): string {
+  if (!text) return text;
+  return text.replace(
+    /\b((?:last\s+)?seen|since|at|ts)\s*[:=]?\s*(1[6-9]\d{8}(?:\d{3})?|20\d{8}(?:\d{3})?)\b/gi,
+    (_match, prefix: string, rawEpoch: string) => {
+      const n = Number(rawEpoch);
+      if (!Number.isFinite(n) || n <= 0) return _match;
+      return `${prefix} ${formatEpochTimestamp(n)}`;
+    },
+  );
+}
+
+/** Replaces raw second counts like "39861 s" or "600s" and raw Unix timestamps in text. */
 export function humanizeTextDurations(text: string): string {
   if (!text) return text;
-  return text.replace(/\b(\d{2,})\s*s\b/g, (_match, rawSecs: string) => {
+  const withDates = humanizeTimestamps(text);
+  return withDates.replace(/\b(\d{2,})\s*s\b/g, (_match, rawSecs: string) => {
     const n = Number(rawSecs);
     if (!Number.isFinite(n) || n < 60) return `${rawSecs}s`;
     return formatDuration(n);

@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  web:
+    name: Dashboard bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Verify built UI exists
+        working-directory: .
+        run: test -f bus/ui/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sommelier-ui
+          path: bus/ui
+          if-no-files-found: error
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: web
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            ext: tar.gz
+            bin: sommelier
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            ext: tar.gz
+            bin: sommelier
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            ext: tar.gz
+            bin: sommelier
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            ext: zip
+            bin: sommelier.exe
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        working-directory: bus
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bus
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          pkg_ver=$(sed -nE 's/^version = "([^"]+)"/\1/p' bus/Cargo.toml | head -n 1)
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag_ver="${GITHUB_REF_NAME#v}"
+            if [[ "${tag_ver}" != "${pkg_ver}" ]]; then
+              echo "Tag v${tag_ver} does not match bus/Cargo.toml version ${pkg_ver}" >&2
+              exit 1
+            fi
+            echo "version=v${tag_ver}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=v${pkg_ver}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build release binary
+        working-directory: bus
+        run: cargo build --release --locked
+      - name: Download built UI
+        uses: actions/download-artifact@v4
+        with:
+          name: sommelier-ui
+          path: dist-ui
+      - name: Package archive (Unix)
+        if: matrix.ext == 'tar.gz'
+        shell: bash
+        run: |
+          stage="sommelier-${{ steps.meta.outputs.version }}-${{ matrix.target }}"
+          mkdir -p "dist/${stage}/ui"
+          cp "bus/target/release/${{ matrix.bin }}" "dist/${stage}/"
+          cp -R dist-ui/. "dist/${stage}/ui/"
+          cp README.md LICENSE "dist/${stage}/"
+          tar -C dist -czf "sommelier-${{ steps.meta.outputs.version }}-${{ matrix.target }}.tar.gz" "${stage}"
+      - name: Package archive (Windows)
+        if: matrix.ext == 'zip'
+        shell: pwsh
+        run: |
+          $stage = "sommelier-${{ steps.meta.outputs.version }}-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "dist/$stage/ui" | Out-Null
+          Copy-Item "bus/target/release/${{ matrix.bin }}" "dist/$stage/"
+          Copy-Item -Recurse "dist-ui/*" "dist/$stage/ui/"
+          Copy-Item README.md, LICENSE "dist/$stage/"
+          Compress-Archive -Path "dist/$stage" -DestinationPath "sommelier-${{ steps.meta.outputs.version }}-${{ matrix.target }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: sommelier-${{ steps.meta.outputs.version }}-${{ matrix.target }}.${{ matrix.ext }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: release-assets
+        run: sha256sum sommelier-* > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

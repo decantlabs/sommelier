@@ -78,10 +78,12 @@ function Connections({
   tasks,
   width,
   height,
+  selectedId,
 }: {
   tasks: WorkTask[];
   width: number;
   height: number;
+  selectedId?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -93,6 +95,7 @@ function Connections({
     const palette = readCanvasTokens(el);
     const byId = new Map(tasks.map((task) => [task.id, task]));
     const edges: { from: WorkTask; to: WorkTask; conflict: boolean; active: boolean }[] = [];
+    const conflictOutCounts = new Map<string, number>();
     for (const task of tasks) {
       const taskActive = task.state === "Running" || task.state === "Leased" || task.state === "Landing";
       for (const dep of task.deps ?? []) {
@@ -100,7 +103,10 @@ function Connections({
         if (previous) edges.push({ from: previous, to: task, conflict: false, active: taskActive });
       }
       const blocker = task.conflict && byId.get(task.conflict);
-      if (blocker) edges.push({ from: blocker, to: task, conflict: true, active: false });
+      if (blocker) {
+        edges.push({ from: blocker, to: task, conflict: true, active: false });
+        conflictOutCounts.set(blocker.id, (conflictOutCounts.get(blocker.id) ?? 0) + 1);
+      }
     }
 
     const reducedMotion =
@@ -118,12 +124,13 @@ function Connections({
       const paint = ctx!;
       paint.setTransform(2, 0, 0, 2, 0, 0);
       paint.clearRect(0, 0, width, height);
-      paint.lineWidth = 1.7;
 
       const phase = (nowMs % 2800) / 2800;
 
       for (let i = 0; i < edges.length; i += 1) {
         const { from, to, conflict, active } = edges[i];
+        const touchesSelection = Boolean(selectedId && (from.id === selectedId || to.id === selectedId));
+        const denseFanout = conflict && (conflictOutCounts.get(from.id) ?? 0) > 4;
         const sameColumn = Math.abs(from.x - to.x) < 20;
         const x1 = sameColumn ? from.x + cardWidth / 2 : from.x + cardWidth;
         const y1 = sameColumn ? from.y + cardHeight : from.y + cardHeight / 2;
@@ -132,9 +139,18 @@ function Connections({
         const midX = (x1 + x2) / 2;
         const color = conflict ? palette.conflict : palette.edge;
 
+        paint.lineWidth = touchesSelection ? 2.1 : denseFanout ? 1.3 : 1.7;
         paint.strokeStyle = color;
         paint.fillStyle = color;
-        paint.globalAlpha = conflict ? 0.85 : active ? 0.88 : 0.55;
+        paint.globalAlpha = touchesSelection
+          ? 0.95
+          : denseFanout
+            ? 0.34
+            : conflict
+              ? 0.78
+              : active
+                ? 0.88
+                : 0.55;
         paint.setLineDash(conflict ? [7, 5] : []);
         paint.beginPath();
         paint.moveTo(x1, y1);
@@ -147,7 +163,7 @@ function Connections({
           [x2, y2],
         ]) {
           paint.beginPath();
-          paint.arc(x, y, 4, 0, 2 * Math.PI);
+          paint.arc(x, y, touchesSelection ? 4.2 : 3.5, 0, 2 * Math.PI);
           paint.fillStyle = palette.portFill;
           paint.fill();
           paint.stroke();
@@ -180,7 +196,7 @@ function Connections({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [tasks, width, height]);
+  }, [tasks, width, height, selectedId]);
 
   return (
     <canvas
@@ -335,13 +351,28 @@ export default function WorkGraphView({
   const [viewSize, setViewSize] = useState({ width: 1200, height: 680 });
   const [zoom, setZoom] = useState(1);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [visibility, setVisibility] = useState<VisibilityMode>(needsAttention ? "attention" : "all");
+  const [visibility, setVisibility] = useState<VisibilityMode>(() =>
+    needsAttention
+      ? "attention"
+      : tasks.length > 24 && tasks.some((t) => t.state !== "Cancelled" && t.state !== "Closed")
+        ? "active"
+        : "all",
+  );
+  const userChoseVisibility = useRef(false);
   const [viewMode, setViewMode] = useState<ViewMode>("graph");
   const searchText = search.trim().toLowerCase();
 
   useEffect(() => {
     setVisibility(needsAttention ? "attention" : (prev) => (prev === "attention" ? "all" : prev));
   }, [needsAttention]);
+
+  useEffect(() => {
+    if (userChoseVisibility.current || needsAttention) return;
+    const hasActive = tasks.some((t) => t.state !== "Cancelled" && t.state !== "Closed");
+    if (tasks.length > 24 && hasActive) {
+      setVisibility("active");
+    }
+  }, [needsAttention, tasks]);
 
   useEffect(() => {
     if (!viewport.current) return;
@@ -502,6 +533,7 @@ export default function WorkGraphView({
               size="sm"
               value={visibility}
               onChange={(next) => {
+                userChoseVisibility.current = true;
                 setVisibility(next);
                 onNeedsAttentionChange(next === "attention");
               }}
@@ -533,6 +565,7 @@ export default function WorkGraphView({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
+                  userChoseVisibility.current = true;
                   setVisibility("all");
                   onNeedsAttentionChange(false);
                   onScopeChange("");
@@ -636,6 +669,7 @@ export default function WorkGraphView({
                         tasks={filteredTasks}
                         width={contentBounds.width}
                         height={contentBounds.height}
+                        selectedId={active?.id}
                       />
                       {showReferenceLabels && (
                         <>
@@ -677,6 +711,7 @@ export default function WorkGraphView({
                         variant="secondary"
                         size="sm"
                         onClick={() => {
+                          userChoseVisibility.current = true;
                           setVisibility("all");
                           onNeedsAttentionChange(false);
                           onScopeChange("");

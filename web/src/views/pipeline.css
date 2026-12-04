@@ -340,6 +340,43 @@
   border-top: 1px solid var(--color-line);
 }
 
+.pl-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.pl-notice svg {
+  color: var(--color-accent);
+  flex: none;
+  margin-top: 2px;
+}
+
+.pl-notice strong {
+  display: block;
+  color: var(--color-text);
+  margin-bottom: 2px;
+}
+
+.pl-notice p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.pl-notice code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--color-text);
+}
+
 @media (max-width: 840px) {
   .pl-view,
   .ts-view {

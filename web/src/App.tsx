@@ -39,6 +39,22 @@ function initialsFor(name: string): string {
   return (clean || "SM").toUpperCase();
 }
 
+function safeHttpUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function formatRepoLabel(repo: string): string {
+  const parts = repo.split("/").filter(Boolean);
+  if (parts.length === 2) return `${parts[0]} / ${parts[1]}`;
+  return repo;
+}
+
 export function App() {
   const [tab, setTab] = useState<Tab>("Graph");
   const [previewRole, setPreviewRole] = useState<AccessRole>("Orchestrator");
@@ -110,6 +126,12 @@ export function App() {
 
   const liveHost =
     typeof window !== "undefined" && window.location.host ? window.location.host : "live hub";
+  const repoUrl = safeHttpUrl(snapshot.repositoryUrl);
+  const repoLabel = snapshot.repository
+    ? formatRepoLabel(snapshot.repository)
+    : source === "live"
+      ? liveHost
+      : "v0lumehi / sommelier";
   const openAlertCount = snapshot.alerts.filter((a) => !a.acked).length;
   const pipelineCount =
     snapshot.submissions.length + snapshot.reviews.length + snapshot.landing.length;
@@ -226,26 +248,48 @@ export function App() {
             <strong>sommelier</strong>
           </button>
           <span className="slash">/</span>
-          <div className="menu-anchor">
-            <button
-              type="button"
-              className="project-switch"
-              onClick={() => setMenu(menu === "project" ? null : "project")}
-              aria-expanded={menu === "project"}
+          {snapshot.repository && repoUrl ? (
+            <a
+              className="project-link"
+              href={repoUrl}
+              target="_blank"
+              rel="noreferrer"
+              title={`${snapshot.repository} · Open project repository`}
             >
-              v0lumehi / sommelier <CaretDown size={13} />
-            </button>
-            {menu === "project" && (
-              <div className="menu project-menu">
-                <span className="menu-label">
-                  {source === "live" ? `Live hub #${snapshot.hubId}` : "Demo workspace"}
-                </span>
-                <a href="https://github.com/v0lumehi/sommelier" target="_blank" rel="noreferrer">
-                  Open source repository <ArrowSquareOut size={15} />
-                </a>
-              </div>
-            )}
-          </div>
+              <span>{repoLabel}</span>
+              <ArrowSquareOut size={13} aria-hidden="true" />
+            </a>
+          ) : (
+            <div className="menu-anchor">
+              <button
+                type="button"
+                className="project-switch"
+                onClick={() => setMenu(menu === "project" ? null : "project")}
+                aria-expanded={menu === "project"}
+                title={snapshot.repository ?? liveHost}
+              >
+                <span>{repoLabel}</span>
+                <CaretDown size={13} />
+              </button>
+              {menu === "project" && (
+                <div className="menu project-menu">
+                  <span className="menu-label">
+                    {source === "live"
+                      ? `Live hub #${snapshot.hubId}${snapshot.hubVersion ? ` · v${snapshot.hubVersion}` : ""}`
+                      : "Demo workspace"}
+                  </span>
+                  {source === "live" && !snapshot.repository && (
+                    <span className="menu-note">
+                      No project repo set · pass --repo owner/name
+                    </span>
+                  )}
+                  <a href="https://github.com/v0lumehi/sommelier" target="_blank" rel="noreferrer">
+                    Powered by Sommelier <ArrowSquareOut size={15} />
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <nav aria-label="Project views">
@@ -298,7 +342,9 @@ export function App() {
             {menu === "hosting" && (
               <div className="menu right">
                 <span className="menu-label">
-                  {source === "live" ? `Connected · Hub #${snapshot.hubId}` : "Demo mode"}
+                  {source === "live"
+                    ? `Connected · Hub #${snapshot.hubId}${snapshot.hubVersion ? ` · v${snapshot.hubVersion}` : ""}`
+                    : "Demo mode"}
                 </span>
                 {source === "live" && (
                   <div className="menu-meta-line">
@@ -493,6 +539,8 @@ export function App() {
             submissions={snapshot.submissions}
             initialTaskId={selectedLoopTask}
             attempts={snapshot.workAttempts}
+            factory={snapshot.factory}
+            source={source}
             onTask={openTask}
             onPipeline={openSubmission}
           />
@@ -506,6 +554,8 @@ export function App() {
             reviews={snapshot.reviews}
             landing={snapshot.landing}
             batches={snapshot.batches}
+            factory={snapshot.factory}
+            source={source}
             initialTaskFilter={selectedSubmissionTask}
             onClearTaskFilter={() => setSelectedSubmissionTask(null)}
             onOpenTask={openTask}

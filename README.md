@@ -37,6 +37,17 @@ pull-based factory (`submit`, `review`, `test`) are newer and are switched on pe
 
 ## Quick start
 
+### Prebuilt binaries & Releases
+
+Tagged releases (`v*`) publish prebuilt `sommelier` archives (including the `ui/` dashboard bundle and `SHA256SUMS.txt`) for Linux (`x86_64`, `aarch64`), macOS (`aarch64`), and Windows (`x86_64`) on the [GitHub Releases](https://github.com/v0lumehi/sommelier/releases) page.
+
+To cut a release, bump `version` in `bus/Cargo.toml`, commit, and push a matching tag:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ### 1. Build the hub and CLI
 
 You need Rust (rustup picks the pinned toolchain from `bus/rust-toolchain.toml`), a C toolchain and `git`. Node.js is only needed to rebuild the dashboard.

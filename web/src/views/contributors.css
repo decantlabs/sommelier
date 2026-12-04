@@ -79,7 +79,7 @@
 .ct-column-headings,
 .ct-roster-button {
   display: grid;
-  grid-template-columns: minmax(170px, 1.35fr) minmax(105px, 1fr) minmax(95px, 0.95fr) 14px;
+  grid-template-columns: minmax(190px, 1.75fr) minmax(96px, 0.9fr) minmax(88px, 0.85fr) 14px;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -122,17 +122,35 @@
 .ct-roster-person {
   gap: 9px;
   min-width: 0;
+  overflow: hidden;
+}
+
+.ct-roster-copy {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
 .ct-roster-person strong,
 .ct-roster-person small {
   display: block;
+  min-width: 0;
 }
 
 .ct-roster-person strong {
   font-size: var(--text-md);
   font-weight: 550;
   line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-roster-seat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ct-roster-person small,
@@ -149,7 +167,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 3px 7px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .ct-roster-caption .provider-label {
@@ -173,9 +192,29 @@
   padding: 17px 18px;
 }
 
+.ct-inspector-header > div {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .ct-inspector-header h2 {
   margin-bottom: 3px;
   font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.ct-inspector-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.ct-inspector-meta-sep {
+  color: var(--color-text-subtle);
 }
 
 .ct-inspector .ui-dl {

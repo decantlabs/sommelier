@@ -8,6 +8,11 @@
 # They are read when the hub starts. A policy `[switch]` that says "off" vetoes a part even when this
 # file enables it: `intake` vetoes [intake], `tier0_coding` vetoes tier0_coding below.
 
+[project]
+# Project repository shown in the dashboard header (owner/name or git remote URL).
+# Falls back to [verify].repository, or `git remote get-url origin` when unset.
+# repository = "owner/project"
+
 [join]
 # Let people without a token join with a key. The proof of work bits come from the policy
 # (`--join-pow-bits` still wins when given).

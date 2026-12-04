@@ -13,7 +13,42 @@ export const TASK_STATES = [
 
 export type TaskState = (typeof TASK_STATES)[number];
 export type AccessRole = "Orchestrator" | "Member" | "Observer" | "Public";
-export type AgentProvider = "Claude" | "Codex" | "Gemini";
+export type AgentProvider =
+  | "Claude"
+  | "Codex"
+  | "Gemini"
+  | "DeepSeek"
+  | "Kimi"
+  | "Mistral"
+  | "Muse"
+  | "Meta"
+  | "Qwen"
+  | "GLM"
+  | "MiniMax"
+  | "Grok"
+  | "MiMo"
+  | "Doubao"
+  | "StepFun"
+  | "Yi"
+  | "Cohere"
+  | "Perplexity"
+  | "Nvidia"
+  | "Groq"
+  | "Ollama"
+  | "OpenRouter"
+  | "HuggingFace"
+  | "Bedrock"
+  | "Vertex"
+  | "Copilot"
+  | "Cursor"
+  | "Windsurf"
+  | "Cline"
+  | "OpenCode"
+  | "KiloCode"
+  | "RooCode"
+  | "Amp"
+  | "Replit"
+  | "v0";
 export type DataSourceMode = "demo" | "live";
 
 export type HubIdentity = {
@@ -82,6 +117,7 @@ export type Contributor = {
   mode: "Auto" | "Own";
   state: string;
   detail: string;
+  lastSeen?: string;
   keyId?: string;
   keyState?: "active" | "rotated" | "revoked";
   linkedAccount?: string;
@@ -315,8 +351,20 @@ export type WorkAttempt = {
   checkpoint?: string;
 };
 
+export type FactoryCapabilities = {
+  intake: boolean;
+  verify: boolean;
+  review: boolean;
+  test: boolean;
+  features: boolean;
+};
+
 export type FactorySnapshot = {
   hubId: number;
+  hubVersion?: string;
+  repository?: string;
+  repositoryUrl?: string;
+  factory?: FactoryCapabilities;
   asOf: string;
   tasks: WorkTask[];
   messages: BusMessage[];

@@ -165,10 +165,16 @@ export default function ContributorsView({
                     >
                       <span className="ct-roster-person">
                         <Avatar initials={participant.initials} person={participant.name} size="md" />
-                        <span>
-                          <strong>{participant.name}</strong>
+                        <span className="ct-roster-copy">
+                          <strong title={participant.name}>{participant.name}</strong>
                           <small className="ct-roster-caption">
                             <span>{participant.role}</span>
+                            {participant.lastSeen && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{participant.lastSeen}</span>
+                              </>
+                            )}
                           </small>
                         </span>
                       </span>
@@ -192,13 +198,17 @@ export default function ContributorsView({
                 <Avatar initials={selected.initials} person={selected.name} size="lg" />
                 <div>
                   <h2>{selected.name}</h2>
-                  <StatusLabel
-                    variant="dot"
-                    tone={agentStateTone(selected.state)}
-                    hollowDot={selected.state.toLowerCase() === "idle"}
-                  >
-                    {selected.state}
-                  </StatusLabel>
+                  <div className="ct-inspector-meta">
+                    <span>{selected.role}</span>
+                    <span className="ct-inspector-meta-sep" aria-hidden="true">·</span>
+                    <StatusLabel
+                      variant="dot"
+                      tone={agentStateTone(selected.state)}
+                      hollowDot={selected.state.toLowerCase() === "idle"}
+                    >
+                      {selected.state}
+                    </StatusLabel>
+                  </div>
                 </div>
               </header>
 
@@ -206,6 +216,7 @@ export default function ContributorsView({
                 <DefinitionList
                   items={[
                     { label: "Membership", value: selected.role },
+                    ...(selected.lastSeen ? [{ label: "Connection", value: selected.lastSeen }] : []),
                     { label: "Operational seat", value: selected.seat },
                     {
                       label: "Trust",

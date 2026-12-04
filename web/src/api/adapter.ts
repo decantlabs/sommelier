@@ -70,11 +70,19 @@ function formatClock(raw: unknown): string {
     return new Date(ms).toLocaleTimeString("en-GB", { hour12: false });
   }
   if (typeof raw === "string") {
-    const tIdx = raw.indexOf("T");
-    if (tIdx !== -1 && raw.length >= tIdx + 9) {
-      return raw.slice(tIdx + 1, tIdx + 9);
+    const trimmed = raw.trim();
+    if (/^\d{9,13}$/.test(trimmed)) {
+      const n = Number(trimmed);
+      if (Number.isFinite(n) && n > 0) {
+        const ms = n > 1e12 ? n : n * 1000;
+        return new Date(ms).toLocaleTimeString("en-GB", { hour12: false });
+      }
     }
-    return raw;
+    const tIdx = trimmed.indexOf("T");
+    if (tIdx !== -1 && trimmed.length >= tIdx + 9) {
+      return trimmed.slice(tIdx + 1, tIdx + 9);
+    }
+    return trimmed;
   }
   return "—";
 }
@@ -233,29 +241,47 @@ export function layoutTasks<T extends Omit<WorkTask, "x" | "y">>(rawTasks: T[]):
     }
 
     let maxConnectedY = 84;
-    for (const [col, list] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
-      list.forEach((task, rowIdx) => {
+    let colX = 64;
+    for (const [, list] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
+      // Group tasks sharing the same primary blocker/dependency, then order by state rank.
+      list.sort((a, b) => {
+        const pa = a.conflict ?? a.deps?.[0] ?? "";
+        const pb = b.conflict ?? b.deps?.[0] ?? "";
+        if (pa !== pb) return pa.localeCompare(pb);
+        const rankDiff = (TASK_STATE_RANK[a.state] ?? 50) - (TASK_STATE_RANK[b.state] ?? 50);
+        if (rankDiff !== 0) return rankDiff;
+        return a.id.localeCompare(b.id);
+      });
+      // Wrap tall fan-out columns into compact sub-grids instead of stacking endlessly vertically.
+      const laneCols = list.length <= 4 ? 1 : list.length <= 10 ? 2 : 3;
+      list.forEach((task, idx) => {
+        const subCol = idx % laneCols;
+        const rowIdx = Math.floor(idx / laneCols);
         const y = 84 + rowIdx * 212;
         maxConnectedY = Math.max(maxConnectedY, y);
         out.push({
           ...task,
-          x: 64 + col * 420,
+          x: colX + subCol * 344,
           y,
         });
       });
+      colX += laneCols * 344 + 88;
     }
     standaloneStartY = maxConnectedY + 236;
   }
 
   // Pack standalone tasks into a balanced multi-column grid instead of a single vertical column.
-  const gridCols = standalone.length <= 2 ? Math.max(1, standalone.length) : 3;
+  const gridCols =
+    standalone.length <= 2
+      ? Math.max(1, standalone.length)
+      : Math.min(4, Math.ceil(Math.sqrt(standalone.length)));
   standalone.forEach((task, idx) => {
     const col = idx % gridCols;
     const row = Math.floor(idx / gridCols);
     out.push({
       ...task,
-      x: 32 + col * 332,
-      y: standaloneStartY + row * 190,
+      x: 32 + col * 344,
+      y: standaloneStartY + row * 196,
     });
   });
 
@@ -411,6 +437,19 @@ function adaptWorkAttempts(raw: ApiStateSnapshot): WorkAttempt[] {
 export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
   const hub = asRecord(raw.hub);
   const hubId = num(hub, "id", 0);
+  const hubVersion = str(hub, "version") || undefined;
+  const repository = str(hub, "repository") || undefined;
+  const repositoryUrl = str(hub, "repository_url") || undefined;
+  const hubFactory = asRecord(hub?.factory);
+  const factory = hubFactory
+    ? {
+        intake: bool(hubFactory, "intake", false),
+        verify: bool(hubFactory, "verify", false),
+        review: bool(hubFactory, "review", false),
+        test: bool(hubFactory, "test", false),
+        features: bool(hubFactory, "features", false),
+      }
+    : undefined;
   const nowSec = num(raw, "as_of", Math.floor(Date.now() / 1000));
   const asOf = formatClock(hub?.now ?? nowSec);
 
@@ -517,7 +556,9 @@ export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
   }));
 
   const agentMachines = adaptAgentMachines(raw, nowSec);
+  const storeObj = asRecord(raw.store);
   const rawMembers = asArray(raw.members);
+  const storeMembers = asArray(storeObj?.members);
   const rawAgents = asArray(raw.agents);
   const derived = asRecord(raw.derived);
   const derivedWorkers = asArray(derived?.workers);
@@ -532,8 +573,14 @@ export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
     const name = str(m, "name");
     if (name) memberByName.set(name, m);
   }
+  const storeMemberByName = new Map<string, Record<string, unknown>>();
+  for (const m of storeMembers) {
+    const name = str(m, "name");
+    if (name) storeMemberByName.set(name, m);
+  }
   const allParticipantNames = new Set<string>([
     ...memberByName.keys(),
+    ...storeMemberByName.keys(),
     ...agentMachines.map(({ owner }) => owner),
     ...rawKeys.map((k) => str(k, "member")).filter(Boolean),
     ...rawStanding.map((s) => str(s, "member")).filter(Boolean),
@@ -541,7 +588,8 @@ export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
 
   const contributors: Contributor[] = [...allParticipantNames].map((name) => {
     const m = memberByName.get(name);
-    const role = titleCaseRole(str(m, "role", "member"));
+    const sm = storeMemberByName.get(name);
+    const role = titleCaseRole(str(m, "role") || str(sm, "role", "member"));
     const worker = derivedWorkers.find((w) => str(w, "owner") === name);
     const agent = rawAgents.find((a) => str(a, "owner") === name);
     const cap = rawCapacities.find((c) => str(c, "owner") === name);
@@ -613,6 +661,23 @@ export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
     }));
 
     const displayHandle = str(keyRow, "handle") || name;
+    const isOnline = bool(m, "online") || bool(sm, "online");
+    const sinceClock = m?.since ? formatClock(m.since) : "";
+    const lastSeenEpoch = num(sm, "last_seen_at") || num(m, "last_seen_at") || num(agent, "as_of") || num(worker, "as_of");
+    const lastSeen =
+      isOnline && sinceClock && sinceClock !== "—"
+        ? `Online since ${sinceClock}`
+        : isOnline
+          ? "Connected now"
+          : lastSeenEpoch > 0
+            ? `Last seen ${formatRelativeAge(lastSeenEpoch, nowSec)}`
+            : undefined;
+    const rawDetail =
+      str(worker, "text") ||
+      str(agent, "text") ||
+      str(worker, "reason") ||
+      str(m, "hello") ||
+      (isOnline ? "Online on hub." : "Currently offline.");
 
     return {
       name,
@@ -624,12 +689,8 @@ export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
       machine: str(agent, "machine") || str(cap, "machine") || "local",
       mode,
       state: capitalize(derivedState.replaceAll("_", " ")),
-      detail:
-        str(worker, "text") ||
-        str(agent, "text") ||
-        str(worker, "reason") ||
-        str(m, "hello") ||
-        (bool(m, "online") ? "Online on hub." : "Currently offline."),
+      detail: humanizeTextDurations(rawDetail),
+      lastSeen,
       keyId: keyRow ? str(keyRow, "member") : undefined,
       keyState: (str(keyRow, "state") as "active" | "rotated" | "revoked") || undefined,
       stamps: stamps.length > 0 ? stamps : undefined,
@@ -896,6 +957,10 @@ export function adaptApiState(raw: ApiStateSnapshot): FactorySnapshot {
 
   return {
     hubId,
+    hubVersion,
+    repository,
+    repositoryUrl,
+    factory,
     asOf,
     tasks: laidOutTasks,
     messages,

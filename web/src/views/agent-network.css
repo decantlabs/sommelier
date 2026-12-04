@@ -36,12 +36,21 @@
 
 .agent-owner-copy {
   min-width: 0;
+  overflow: hidden;
 }
 
 .agent-owner strong,
 .agent-node-name strong {
   font-weight: 580;
   overflow-wrap: anywhere;
+}
+
+.agent-node-name strong,
+.agent-node-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .agent-owner small,
@@ -269,6 +278,11 @@
 
 .agent-inspector-task button {
   text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .agent-inspector-task svg {
@@ -486,6 +500,8 @@
   display: block;
   font-size: var(--text-md);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topology-controls,

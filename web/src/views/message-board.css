@@ -140,7 +140,7 @@
 
 .mb-row {
   display: grid;
-  grid-template-columns: 66px 86px minmax(0, 1fr) 18px;
+  grid-template-columns: 66px 116px minmax(0, 1fr) 18px;
   gap: 10px;
   width: 100%;
   min-height: 60px;
@@ -149,6 +149,16 @@
   border-left: 2px solid transparent;
   text-align: left;
   transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.mb-row .ui-status-chip {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mb-row.is-muted {
@@ -502,7 +512,7 @@
 
 @media (max-width: 540px) {
   .mb-row {
-    grid-template-columns: 74px minmax(0, 1fr) 18px;
+    grid-template-columns: 104px minmax(0, 1fr) 18px;
     gap: 8px;
   }
 

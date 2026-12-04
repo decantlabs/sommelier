@@ -298,6 +298,16 @@ const demoMachines: AgentMachine[] = demoCommunity.map(({ name, machine, provide
 
 export const initialDemoSnapshot: FactorySnapshot = {
   hubId: 4188,
+  hubVersion: "0.1.0",
+  repository: "v0lumehi/sommelier",
+  repositoryUrl: "https://github.com/v0lumehi/sommelier",
+  factory: {
+    intake: true,
+    verify: true,
+    review: true,
+    test: true,
+    features: true,
+  },
   asOf: "19:42:18",
   tasks: initialTasks,
   messages: initialMessages,
